@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest'
+import type { Distribution } from '../model/distribution.ts'
+import type { LineModel, Process } from '../model/line.ts'
+import { sampleLine } from '../model/sample.ts'
+import { measure } from '../run/measure.ts'
+import type { LineEvent } from '../run/run.ts'
+import { simulate } from './simulate.ts'
+
+function process(id: string, cycleTime: Distribution, capacity?: number): Process {
+  return { id, name: id, inbound: { capacity, initialStock: 0 }, cycleTime, operators: 1 }
+}
+
+/** A line that is never short of material or of orders, so that only its processes limit it. */
+function saturatedLine(processes: Process[]): LineModel {
+  processes[0]!.inbound.capacity = 5
+  return {
+    name: 'Test line',
+    shiftSeconds: 28_800,
+    supplier: { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 1 }, deliveryQuantity: 5 },
+    processes,
+    finishedGoods: { initialStock: 0 },
+    customer: { name: 'Customer', demandPerShift: 28_800 },
+    variants: [{ id: 'v', share: 1 }],
+    schedule: { pacemaker: processes[0]!.id, batchSize: 1 },
+  }
+}
+
+function count(events: LineEvent[], kind: LineEvent['kind']): number {
+  return events.filter((event) => event.kind === kind).length
+}
+
+describe('simulate', () => {
+  it('gives the same run for the same seed', () => {
+    const options = { seed: 11, durationSeconds: 10_000 }
+    expect(simulate(sampleLine(), options)).toEqual(simulate(sampleLine(), options))
+  })
+
+  it('gives another run for another seed', () => {
+    const first = simulate(sampleLine(), { seed: 11, durationSeconds: 10_000 })
+    const second = simulate(sampleLine(), { seed: 12, durationSeconds: 10_000 })
+    expect(first.events).not.toEqual(second.events)
+  })
+
+  it('names where the run came from', () => {
+    const run = simulate(sampleLine(), { seed: 11, durationSeconds: 100 })
+    expect(run).toMatchObject({ line: 'Bracket line', source: 'simulation', seed: 11, durationSeconds: 100 })
+  })
+
+  it('writes its events in time order, within the duration', () => {
+    const { events } = simulate(sampleLine(), { seed: 11, durationSeconds: 10_000 })
+    expect(events.every((event, index) => index === 0 || events[index - 1]!.at <= event.at)).toBe(true)
+    expect(events.at(-1)!.at).toBeLessThan(10_000)
+  })
+
+  it('counts the initial stock where the model puts it', () => {
+    const { events } = simulate(sampleLine(), { seed: 11, durationSeconds: 1 })
+    const counted = events.filter((event) => event.kind === 'counted')
+    expect(counted).toHaveLength(90 + 30 + 25 + 20 + 10 + 60)
+    expect(counted.filter((event) => event.before === 'customer')).toHaveLength(60)
+    expect(counted.filter((event) => event.before === 'painting')).toHaveLength(25)
+  })
+
+  it('sends the variants through in batches', () => {
+    const { events } = simulate(sampleLine(), { seed: 11, durationSeconds: 1 })
+    const variants = events.flatMap((event) => (event.kind === 'counted' ? [event.variant] : []))
+    expect(variants.slice(0, 30)).toEqual(Array(30).fill('left'))
+    expect(variants.slice(30, 60)).toEqual(Array(30).fill('right'))
+  })
+
+  it('moves a piece through a line of constant times exactly on time', () => {
+    const line = saturatedLine([
+      process('a', { kind: 'constant', value: 10 }),
+      process('b', { kind: 'constant', value: 4 }),
+    ])
+    line.supplier = { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 100 }, deliveryQuantity: 1 }
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 150 })
+
+    expect(events.filter((event) => 'item' in event)).toEqual([
+      { at: 100, kind: 'arrived', item: 1, variant: 'v' },
+      { at: 100, kind: 'started', process: 'a', item: 1 },
+      { at: 110, kind: 'finished', process: 'a', item: 1 },
+      { at: 110, kind: 'started', process: 'b', item: 1 },
+      { at: 114, kind: 'finished', process: 'b', item: 1 },
+      { at: 114, kind: 'shipped', item: 1, order: 1 },
+    ])
+  })
+
+  it('ships from stock when an order finds the variant it asks for', () => {
+    const line = saturatedLine([process('a', { kind: 'constant', value: 10 })])
+    line.finishedGoods.initialStock = 1
+    line.customer.demandPerShift = 288
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 101 })
+
+    expect(events.filter((event) => event.kind === 'shipped')[0]).toEqual({
+      at: 100,
+      kind: 'shipped',
+      item: 1,
+      order: 1,
+    })
+  })
+
+  it('holds a finished piece in the process while the buffer after it is full', () => {
+    const line = saturatedLine([
+      process('fast', { kind: 'constant', value: 1 }),
+      process('slow', { kind: 'constant', value: 10 }, 3),
+    ])
+
+    const run = simulate(line, { seed: 1, durationSeconds: 10_000 })
+    const [fast, slow] = measure(run, line).processes
+
+    // Three in the buffer and one finished piece still sitting in the fast process.
+    expect(slow!.inbound.stock.max).toBe(4)
+    expect(fast!.completed - slow!.completed).toBeLessThanOrEqual(5)
+    expect(fast!.timeShares.busy).toBeCloseTo(0.1, 2)
+  })
+
+  it('paces the pacemaker at takt when the line could run faster', () => {
+    const line = saturatedLine([
+      process('a', { kind: 'constant', value: 10 }),
+      process('pacemaker', { kind: 'constant', value: 10 }, 5),
+    ])
+    line.schedule.pacemaker = 'pacemaker'
+    line.customer.demandPerShift = 288
+
+    const report = measure(simulate(line, { seed: 1, durationSeconds: 28_800 }), line)
+
+    expect(report.throughputPerShift).toBeCloseTo(288, -1)
+    expect(report.processes[1]!.timeShares.busy).toBeCloseTo(0.1, 2)
+    expect(report.service.backlog).toBeLessThanOrEqual(1)
+  })
+
+  it('loses no piece: what entered is in the line or shipped', () => {
+    const line = sampleLine()
+    const { events } = simulate(line, { seed: 5, durationSeconds: 27_000 })
+    const entered = count(events, 'counted') + count(events, 'arrived')
+    const report = measure({ line: line.name, source: 'simulation', seed: 5, durationSeconds: 27_000, events }, line)
+
+    const waiting = [...report.processes.map((each) => each.inbound), report.finishedGoods]
+    const inBuffers = waiting.reduce((total, buffer) => total + buffer.stock.series.at(-1)!, 0)
+    const inProcess = report.processes.reduce(
+      (total, each) =>
+        total + events.filter((event) => event.kind === 'started' && event.process === each.id).length - each.completed,
+      0,
+    )
+    expect(inBuffers + inProcess + count(events, 'shipped')).toBe(entered)
+  })
+})
+
+describe('simulate, against queueing theory', () => {
+  it('reproduces the M/M/1 queue', () => {
+    const arrivalSeconds = 100
+    const serviceSeconds = 80
+    const line = saturatedLine([process('server', { kind: 'exponential', mean: serviceSeconds })])
+    line.processes[0]!.inbound.capacity = undefined
+    line.supplier.deliveryInterval = { kind: 'exponential', mean: arrivalSeconds }
+    line.supplier.deliveryQuantity = 1
+    line.customer.demandPerShift = 2880
+
+    const report = measure(simulate(line, { seed: 2026, durationSeconds: 20_000_000 }), line)
+    const server = report.processes[0]!
+
+    const utilization = serviceSeconds / arrivalSeconds
+    const waitInQueue = (utilization * serviceSeconds) / (1 - utilization)
+    const lengthOfQueue = utilization ** 2 / (1 - utilization)
+    expect(server.timeShares.busy / utilization).toBeCloseTo(1, 1)
+    expect(server.cycleSeconds / serviceSeconds).toBeCloseTo(1, 1)
+    expect(server.inbound.waitingSeconds / waitInQueue).toBeCloseTo(1, 1)
+    expect(server.inbound.stock.mean / lengthOfQueue).toBeCloseTo(1, 1)
+  })
+
+  it('finds no bottleneck in a balanced line', () => {
+    const cycleTime: Distribution = { kind: 'exponential', mean: 30 }
+    const line = saturatedLine([process('a', cycleTime), process('b', cycleTime, 5), process('c', cycleTime, 5)])
+
+    const report = measure(simulate(line, { seed: 3, durationSeconds: 2_000_000 }), line)
+
+    expect(report.bottleneck).toBeNull()
+  })
+
+  it('finds the slow process in the middle, and runs the line at its pace', () => {
+    const line = saturatedLine([
+      process('a', { kind: 'exponential', mean: 30 }),
+      process('b', { kind: 'exponential', mean: 45 }, 5),
+      process('c', { kind: 'exponential', mean: 30 }, 5),
+    ])
+
+    const report = measure(simulate(line, { seed: 3, durationSeconds: 2_000_000 }), line)
+
+    expect(report.bottleneck).toBe('b')
+    expect(report.processes[1]!.timeShares.busy).toBeGreaterThan(0.9)
+    expect(report.throughputPerShift).toBeLessThan(28_800 / 45)
+    expect(report.throughputPerShift).toBeGreaterThan((28_800 / 45) * 0.9)
+  })
+})

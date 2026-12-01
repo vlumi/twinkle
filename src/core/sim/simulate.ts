@@ -1,0 +1,240 @@
+import type { Buffer, LineModel, Process } from '../model/line.ts'
+import { taktSeconds } from '../model/nominal.ts'
+import { batchSequence } from '../model/schedule.ts'
+import { CUSTOMER, type LineEvent, type Run } from '../run/run.ts'
+import { Clock } from './clock.ts'
+import { Queue } from './queue.ts'
+import { Random } from './random.ts'
+
+export interface SimulationOptions {
+  seed: number
+  durationSeconds: number
+}
+
+export function simulate(model: LineModel, options: SimulationOptions): Run {
+  const simulation = new LineSimulation(model, options.seed)
+  return {
+    line: model.name,
+    source: 'simulation',
+    seed: options.seed,
+    durationSeconds: options.durationSeconds,
+    events: simulation.run(options.durationSeconds),
+  }
+}
+
+interface Item {
+  id: number
+  variant: string
+}
+
+interface Order {
+  id: number
+  variant: string
+}
+
+/** A process with the buffer in front of it. A finished piece stays in the process until there is room for it downstream. */
+class Station {
+  readonly process: Process
+  readonly inbound = new Queue<Item>()
+  readonly random: Random
+  processing: Item | undefined
+  outgoing: Item | undefined
+
+  constructor(process: Process, random: Random) {
+    this.process = process
+    this.random = random
+  }
+
+  get hasRoom(): boolean {
+    return hasRoom(this.process.inbound, this.inbound.length)
+  }
+
+  get isFree(): boolean {
+    return !this.processing && !this.outgoing
+  }
+}
+
+function hasRoom(buffer: Buffer, stock: number): boolean {
+  return buffer.capacity === undefined || stock < buffer.capacity
+}
+
+/** Stock and waiting orders, kept per variant: the customer asks for a variant, not for the oldest piece. */
+class PerVariant<T> {
+  private readonly queues = new Map<string, Queue<T>>()
+  private count = 0
+
+  get length(): number {
+    return this.count
+  }
+
+  push(variant: string, entry: T): void {
+    let queue = this.queues.get(variant)
+    if (!queue) this.queues.set(variant, (queue = new Queue()))
+    queue.push(entry)
+    this.count++
+  }
+
+  shift(variant: string): T | undefined {
+    const entry = this.queues.get(variant)?.shift()
+    if (entry !== undefined) this.count--
+    return entry
+  }
+}
+
+class LineSimulation {
+  private readonly model: LineModel
+  private readonly clock = new Clock()
+  private readonly events: LineEvent[] = []
+  private readonly stations: Station[]
+  private readonly pacemaker: Station
+  private readonly finishedGoods = new PerVariant<Item>()
+  private readonly backlog = new PerVariant<Order>()
+  private readonly supply: Random
+  private readonly batches: Generator<{ id: string }, never>
+  private readonly demand: Generator<{ id: string }, never>
+  private batch = { variant: '', left: 0 }
+  private items = 0
+  private orders = 0
+  private releases = 0
+
+  constructor(model: LineModel, seed: number) {
+    const random = new Random(seed)
+    this.model = model
+    this.supply = random.stream('supplier')
+    this.stations = model.processes.map((process) => new Station(process, random.stream(process.id)))
+    this.pacemaker = this.stations.find((station) => station.process.id === model.schedule.pacemaker)!
+    this.batches = batchSequence(model.variants)
+    this.demand = batchSequence(model.variants)
+  }
+
+  run(durationSeconds: number): LineEvent[] {
+    this.countStock()
+    this.every(taktSeconds(this.model), () => this.release(), 0)
+    this.every(taktSeconds(this.model), () => this.order())
+    this.scheduleDelivery()
+    for (const station of this.stations.toReversed()) this.tryStart(station)
+
+    this.clock.runUntil(durationSeconds)
+    return this.events
+  }
+
+  /** The initial stock, laid out from the customer upstream so that it continues into the schedule's sequence. */
+  private countStock(): void {
+    for (let n = 0; n < this.model.finishedGoods.initialStock; n++) {
+      const item = this.newItem()
+      this.finishedGoods.push(item.variant, item)
+      this.emit({ kind: 'counted', item: item.id, variant: item.variant, before: CUSTOMER })
+    }
+    for (const station of this.stations.toReversed()) {
+      for (let n = 0; n < station.process.inbound.initialStock; n++) {
+        const item = this.newItem()
+        station.inbound.push(item)
+        this.emit({ kind: 'counted', item: item.id, variant: item.variant, before: station.process.id })
+      }
+    }
+  }
+
+  private newItem(): Item {
+    if (this.batch.left === 0) {
+      this.batch = { variant: this.batches.next().value.id, left: this.model.schedule.batchSize }
+    }
+    this.batch.left--
+    return { id: ++this.items, variant: this.batch.variant }
+  }
+
+  private every(seconds: number, action: () => void, first = seconds): void {
+    this.clock.after(first, () => {
+      action()
+      this.every(seconds, action)
+    })
+  }
+
+  private scheduleDelivery(): void {
+    this.clock.after(this.supply.sample(this.model.supplier.deliveryInterval), () => {
+      this.deliver()
+      this.scheduleDelivery()
+    })
+  }
+
+  /** What does not fit in the raw material buffer is not delivered. */
+  private deliver(): void {
+    const first = this.stations[0]!
+    for (let n = 0; n < this.model.supplier.deliveryQuantity && first.hasRoom; n++) {
+      const item = this.newItem()
+      first.inbound.push(item)
+      this.emit({ kind: 'arrived', item: item.id, variant: item.variant })
+    }
+    this.tryStart(first)
+  }
+
+  private release(): void {
+    this.releases++
+    this.tryStart(this.pacemaker)
+  }
+
+  private order(): void {
+    const order: Order = { id: ++this.orders, variant: this.demand.next().value.id }
+    this.emit({ kind: 'ordered', order: order.id, variant: order.variant })
+
+    const item = this.finishedGoods.shift(order.variant)
+    if (!item) {
+      this.backlog.push(order.variant, order)
+      return
+    }
+    this.emit({ kind: 'shipped', item: item.id, order: order.id })
+    this.tryHandOver(this.stations.at(-1)!)
+  }
+
+  private tryStart(station: Station): void {
+    const item = station.inbound.peek()
+    if (!item || !station.isFree) return
+    if (station === this.pacemaker && this.releases === 0) return
+
+    if (station === this.pacemaker) this.releases--
+    station.inbound.shift()
+    station.processing = item
+    this.emit({ kind: 'started', process: station.process.id, item: item.id })
+    this.clock.after(station.random.sample(station.process.cycleTime), () => this.finish(station))
+
+    const upstream = this.stations[this.stations.indexOf(station) - 1]
+    if (upstream) this.tryHandOver(upstream)
+  }
+
+  private finish(station: Station): void {
+    const item = station.processing!
+    station.processing = undefined
+    station.outgoing = item
+    this.emit({ kind: 'finished', process: station.process.id, item: item.id })
+    this.tryHandOver(station)
+  }
+
+  private tryHandOver(station: Station): void {
+    const item = station.outgoing
+    if (!item) return
+
+    const downstream = this.stations[this.stations.indexOf(station) + 1]
+    if (downstream) {
+      if (!downstream.hasRoom) return
+      downstream.inbound.push(item)
+      station.outgoing = undefined
+      this.tryStart(downstream)
+    } else {
+      if (!hasRoom(this.model.finishedGoods, this.finishedGoods.length)) return
+      station.outgoing = undefined
+      this.stockFinished(item)
+    }
+    this.tryStart(station)
+  }
+
+  private stockFinished(item: Item): void {
+    const order = this.backlog.shift(item.variant)
+    if (order) this.emit({ kind: 'shipped', item: item.id, order: order.id })
+    else this.finishedGoods.push(item.variant, item)
+  }
+
+  private emit(event: DistributiveOmit<LineEvent, 'at'>): void {
+    this.events.push({ at: this.clock.now, ...event } as LineEvent)
+  }
+}
+
+type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never
