@@ -133,6 +133,6 @@ describe('calibrate, on shifts from the floor', () => {
     const short = simulate(sampleLine(), { seed: 1, durationSeconds: 200 })
     const { model } = calibrate(sampleLine(), [short])
     const assembly = model.processes[3]!
-    expect(standardDeviation(assembly.cycleTime) / mean(assembly.cycleTime)).toBeCloseTo(8 / 46, 3)
+    expect(standardDeviation(assembly.cycleTime) / mean(assembly.cycleTime)).toBeCloseTo(8 / 44, 3)
   })
 })

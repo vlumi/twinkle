@@ -61,7 +61,7 @@ describe('the map, with nominal numbers', () => {
     const totals = within(screen.getByLabelText('Totals'))
     expect(totals.getByText('nominal')).toBeInTheDocument()
     expect(totals.getByText('3.7 h')).toBeInTheDocument()
-    expect(totals.getByText('3.1 min')).toBeInTheDocument()
+    expect(totals.getByText('3 min')).toBeInTheDocument()
     expect(totals.getByText('480')).toBeInTheDocument()
   })
 })

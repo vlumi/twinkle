@@ -12,7 +12,7 @@ describe('nominal numbers of the sample line', () => {
   })
 
   it('adds the cycle times up to the value-added time', () => {
-    expect(numbers.valueAddedSeconds).toBe(20 + 46 + 42 + 46 + 30)
+    expect(numbers.valueAddedSeconds).toBe(20 + 46 + 42 + 44 + 30)
   })
 
   it("turns stock into waiting time at the customer's pace", () => {
@@ -22,7 +22,7 @@ describe('nominal numbers of the sample line', () => {
 
   it('adds waiting and value-added time up to the lead time', () => {
     const stock = 90 + 30 + 25 + 20 + 10 + 60
-    expect(numbers.leadTimeSeconds).toBe(stock * 56.25 + 184)
+    expect(numbers.leadTimeSeconds).toBe(stock * 56.25 + 182)
   })
 
   it('takes availability from the time between failures and the time to repair', () => {

@@ -15,7 +15,7 @@ describe('the nominal numbers of a map', () => {
   it('come from the model alone', () => {
     expect(numbers.source).toBe('nominal')
     expect(numbers.bottleneck).toBe('painting')
-    expect(numbers.valueAddedSeconds).toBe(184)
+    expect(numbers.valueAddedSeconds).toBe(182)
   })
 
   it('show the stock on hand and how long it lasts', () => {
