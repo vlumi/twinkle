@@ -8,4 +8,14 @@ It is an experiment for learning the domain by building it, not a product. The t
 
 [SCOPE.md](SCOPE.md) says what is planned and in which order, [AGENTS.md](AGENTS.md) how to work on it.
 
+## Running it
+
+Node as pinned in `.nvmrc`, then:
+
+```sh
+npm install
+npm run dev   # the page
+npm run ci    # lint, markdown lint, format check, tests, build: the gate for a push
+```
+
 **The name.** A little twin. The line on the floor is the real one; twinkle is its small, blinking copy.
