@@ -55,9 +55,9 @@ export function compare(measured: Report, replications: Report[], model: LineMod
 
   return {
     overall: [
-      comparison('throughput', (report) => report.throughputPerShift),
-      comparison('lead time', (report) => report.leadTimeSeconds),
-      comparison('stock', totalStock, 1),
+      comparison('throughput', (report) => overallMeasures(report).throughput),
+      comparison('lead time', (report) => overallMeasures(report).leadTime),
+      comparison('stock', (report) => overallMeasures(report).stock, 1),
     ],
     processes: model.processes.map((process, index) => {
       const of = (report: Report): ProcessReport => report.processes[index]!
@@ -79,8 +79,22 @@ export function excess(comparison: Comparison): number {
   return Math.abs(comparison.measured - comparison.predicted) / comparison.tolerance
 }
 
-function totalStock(report: Report): number {
-  return sum(report.processes.map((process) => process.inbound.stock.mean)) + report.finishedGoods.stock.mean
+export interface OverallMeasures {
+  /** Pieces per shift. */
+  throughput: number
+  /** Seconds. */
+  leadTime: number
+  /** Pieces in all buffers together, on average. */
+  stock: number
+}
+
+/** The measures of the line as a whole: what a validation scores and a sensitivity analysis watches. */
+export function overallMeasures(report: Report): OverallMeasures {
+  return {
+    throughput: report.throughputPerShift,
+    leadTime: report.leadTimeSeconds,
+    stock: sum(report.processes.map((process) => process.inbound.stock.mean)) + report.finishedGoods.stock.mean,
+  }
 }
 
 function occupied(process: ProcessReport): number {
