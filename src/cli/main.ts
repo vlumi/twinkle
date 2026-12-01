@@ -22,3 +22,11 @@ export function seedNumber(value: string): number {
   if (!Number.isInteger(number) || number < 0) throw new UsageError(`--seed takes a whole number, not "${value}"`)
   return number
 }
+
+export function positiveInteger(value: string, name: string): number {
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < 1) {
+    throw new UsageError(`--${name} takes a whole number of at least one, not "${value}"`)
+  }
+  return number
+}

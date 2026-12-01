@@ -50,7 +50,7 @@ The model schema with its types and a validator, a sample line of five processes
 
 The discrete-event engine (clock, event queue, seeded random numbers) and the line on top of it: processes pulling from the buffer before and pushing to the one after, blocking when full and starving when empty, breakdowns and repairs, changeovers. A shift of N hours, with the outputs listed above as a JSON report and a one-screen text summary. `npm run sim -- lines/sample.json`. Tests: a single process with exponential arrivals reproduces the M/M/1 numbers; a balanced line has no bottleneck; a slow process in the middle becomes one.
 
-### M3 — The floor
+### M3 — The floor (done 2026-12-01)
 
 The hidden true line and the event generator, with the noise, the drift and the unmodelled effect switchable. `npm run floor -- lines/sample.json --shifts 5` writes one JSONL run per shift under `runs/`. Tests: the generated events are consistent (every start has an end, downtime never overlaps processing).
 

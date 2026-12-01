@@ -26,4 +26,10 @@ npm run sim -- lines/sample.json --shifts 5 --seed 1
 
 simulates the line, prints a one-screen summary and writes the events and the report under `runs/`. The same seed gives the same run.
 
+```sh
+npm run floor -- lines/sample.json --shifts 5
+```
+
+records five shifts on the fake floor, one JSONL run per shift with seeds counting up from `--seed`. The floor runs a hidden line that differs from the model: its parameters are off (`--no-noise`), its cycles slow down over the shift (`--no-drift`), and two of its processes share an operator (`--no-shared-operator`).
+
 **The name.** A little twin. The line on the floor is the real one; twinkle is its small, blinking copy.
