@@ -6,6 +6,8 @@ A line is described as data: processes, the buffers between them, the customer p
 
 It is an experiment for learning the domain by building it, not a product. The thing under test is not the line but the twin: how far from a measured run a simulation still means anything.
 
+![The map of the sample line with nominal, simulated and measured numbers, and a what-if that moves the bottleneck from painting to welding](docs/screenshots/what-if.png)
+
 [SCOPE.md](SCOPE.md) says what is planned and in which order, [AGENTS.md](AGENTS.md) how to work on it.
 
 ## Running it
@@ -14,7 +16,7 @@ Node as pinned in `.nvmrc`, then:
 
 ```sh
 npm install
-npm run dev   # the page
+npm run dev   # the page: the map, the simulator and the fake floor in the browser, and what-if
 npm run ci    # lint, markdown lint, format check, tests, build: the gate for a push
 ```
 
