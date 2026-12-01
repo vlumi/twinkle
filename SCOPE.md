@@ -42,7 +42,7 @@ The question twinkle exists to answer is the one that sets off the alarm: when a
 
 This document, the README, the rules, the toolchain (Vite, React, TypeScript, Vitest, oxlint, prettier, markdownlint) and CI. An empty page that builds.
 
-### M1 — The line as data
+### M1 — The line as data (done 2026-12-01)
 
 The model schema with its types and a validator, a sample line of five processes with buffers and a customer, and the derived numbers that need no simulation: takt time, nominal value-added time, nominal lead time from the stock on hand by Little's law. Tests on the arithmetic.
 
