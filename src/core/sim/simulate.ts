@@ -5,7 +5,7 @@ import { CUSTOMER, type LineEvent, type Run } from '../run/run.ts'
 import { Clock } from './clock.ts'
 import { PerVariant } from './per-variant.ts'
 import { Random } from './random.ts'
-import { hasRoom, Station, type Item } from './station.ts'
+import { hasRoom, Station, Work, type Item } from './station.ts'
 
 export interface SimulationOptions {
   seed: number
@@ -48,7 +48,7 @@ class LineSimulation {
     const random = new Random(seed)
     this.model = model
     this.supply = random.stream('supplier')
-    this.stations = model.processes.map((process) => new Station(process, random.stream(process.id)))
+    this.stations = model.processes.map((process) => new Station(process, random))
     this.pacemaker = this.stations.find((station) => station.process.id === model.schedule.pacemaker)!
     this.batches = batchSequence(model.variants)
     this.demand = batchSequence(model.variants)
@@ -59,6 +59,7 @@ class LineSimulation {
     this.every(taktSeconds(this.model), () => this.release(), 0)
     this.every(taktSeconds(this.model), () => this.order())
     this.scheduleDelivery()
+    for (const station of this.stations) this.scheduleBreakdown(station)
     for (const station of this.stations.toReversed()) this.tryStart(station)
 
     this.clock.runUntil(durationSeconds)
@@ -135,20 +136,53 @@ class LineSimulation {
   private tryStart(station: Station): void {
     const item = station.inbound.peek()
     if (!item || !station.isFree) return
+    if (station.needsChangeoverFor(item)) return this.changeOver(station, item.variant)
     if (station === this.pacemaker && this.releases === 0) return
 
     if (station === this.pacemaker) this.releases--
     station.inbound.shift()
+    station.setup = item.variant
     station.processing = item
     this.emit({ kind: 'started', process: station.process.id, item: item.id })
-    this.clock.after(station.random.sample(station.process.cycleTime), () => this.finish(station))
+    station.work = new Work(this.clock, station.cycles.sample(station.process.cycleTime), () => this.finish(station))
 
     const upstream = this.stations[this.stations.indexOf(station) - 1]
     if (upstream) this.tryHandOver(upstream)
   }
 
+  private changeOver(station: Station, variant: string): void {
+    this.emit({ kind: 'changeoverStarted', process: station.process.id, variant })
+    station.work = new Work(this.clock, station.changeovers.sample(station.process.changeover!), () => {
+      station.work = undefined
+      station.setup = variant
+      this.emit({ kind: 'changeoverFinished', process: station.process.id })
+      this.tryStart(station)
+    })
+  }
+
+  /** Breakdowns come on the clock: the time to the next one runs from the last repair, whatever the process is doing. */
+  private scheduleBreakdown(station: Station): void {
+    const failures = station.process.failures
+    if (!failures) return
+    this.clock.after(station.failures.sample(failures.timeBetween), () => {
+      station.down = true
+      station.work?.pause()
+      this.emit({ kind: 'down', process: station.process.id })
+      this.clock.after(station.failures.sample(failures.timeToRepair), () => this.repair(station))
+    })
+  }
+
+  private repair(station: Station): void {
+    station.down = false
+    this.emit({ kind: 'up', process: station.process.id })
+    station.work?.resume()
+    this.tryStart(station)
+    this.scheduleBreakdown(station)
+  }
+
   private finish(station: Station): void {
     const item = station.processing!
+    station.work = undefined
     station.processing = undefined
     station.outgoing = item
     this.emit({ kind: 'finished', process: station.process.id, item: item.id })
