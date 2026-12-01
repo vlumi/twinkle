@@ -1,0 +1,179 @@
+import type { LineModel } from '../model/line.ts'
+import type { BufferReport, ProcessReport, Report, TimeShares } from './report.ts'
+import { CUSTOMER, type LineEvent, type Run } from './run.ts'
+import { Mean, ProcessTime, StockLevel } from './tally.ts'
+
+export interface MeasureOptions {
+  stockSampleSeconds?: number
+}
+
+/** Two processes whose occupied shares are closer than this are not told apart as bottlenecks. */
+const BOTTLENECK_MARGIN = 0.02
+
+export function measure(run: Run, model: LineModel, options: MeasureOptions = {}): Report {
+  const stockSampleSeconds = options.stockSampleSeconds ?? 300
+  const stages = model.processes.map((process) => new Stage(process.id, stockSampleSeconds))
+  const finishedGoods = new Waiting(stockSampleSeconds)
+  const orders = new Orders()
+
+  const stageOf = new Map(stages.map((stage, index) => [stage.id, index]))
+  const stage = (process: string): Stage => {
+    const index = stageOf.get(process)
+    if (index === undefined) throw new Error(`the run mentions "${process}", which the line does not have`)
+    return stages[index]!
+  }
+  const waitingBefore = (place: string): Waiting => (place === CUSTOMER ? finishedGoods : stage(place).inbound)
+  const waitingAfter = (process: string): Waiting => stages[stageOf.get(process)! + 1]?.inbound ?? finishedGoods
+
+  const handle: { [Kind in LineEvent['kind']]: (event: Extract<LineEvent, { kind: Kind }>) => void } = {
+    counted: (event) => waitingBefore(event.before).enter(event.item, event.at),
+    arrived: (event) => stages[0]!.inbound.enter(event.item, event.at),
+    started: (event) => {
+      stage(event.process).inbound.leave(event.item, event.at)
+      stage(event.process).start(event.at)
+    },
+    finished: (event) => {
+      stage(event.process).finish(event.at)
+      waitingAfter(event.process).enter(event.item, event.at)
+    },
+    changeoverStarted: (event) => stage(event.process).set('changing', true, event.at),
+    changeoverFinished: (event) => stage(event.process).set('changing', false, event.at),
+    down: (event) => stage(event.process).set('down', true, event.at),
+    up: (event) => stage(event.process).set('down', false, event.at),
+    ordered: (event) => orders.place(event.order, event.at),
+    shipped: (event) => {
+      finishedGoods.leave(event.item, event.at)
+      orders.ship(event.order, event.at)
+    },
+  }
+  for (const event of run.events) (handle[event.kind] as (event: LineEvent) => void)(event)
+
+  const processes = stages.map((each) => each.report(run.durationSeconds))
+  const finishedGoodsReport = finishedGoods.report(run.durationSeconds)
+  const valueAddedSeconds = sum(processes.map((process) => process.cycleSeconds))
+  const waitingSeconds = sum(processes.map((process) => process.inbound.waitingSeconds))
+
+  return {
+    line: run.line,
+    source: run.source,
+    seed: run.seed,
+    durationSeconds: run.durationSeconds,
+    throughputPerShift: (processes.at(-1)!.completed * model.shiftSeconds) / run.durationSeconds,
+    leadTimeSeconds: waitingSeconds + finishedGoodsReport.waitingSeconds + valueAddedSeconds,
+    valueAddedSeconds,
+    processes,
+    finishedGoods: finishedGoodsReport,
+    service: orders.report(),
+    bottleneck: bottleneck(processes),
+    stockSampleSeconds,
+  }
+}
+
+/** The items waiting in one place: how many over time, and how long each of them waited. */
+class Waiting {
+  private readonly since = new Map<number, number>()
+  private readonly wait = new Mean()
+  private readonly stock: StockLevel
+
+  constructor(stockSampleSeconds: number) {
+    this.stock = new StockLevel(stockSampleSeconds)
+  }
+
+  enter(item: number, at: number): void {
+    this.since.set(item, at)
+    this.stock.change(at, 1)
+  }
+
+  /** An item never seen entering was here before the run began: it leaves no wait and no stock behind. */
+  leave(item: number, at: number): void {
+    const since = this.since.get(item)
+    if (since === undefined) return
+    this.since.delete(item)
+    this.wait.add(at - since)
+    this.stock.change(at, -1)
+  }
+
+  report(durationSeconds: number): BufferReport {
+    return { waitingSeconds: this.wait.value, stock: this.stock.report(durationSeconds) }
+  }
+}
+
+class Stage {
+  readonly id: string
+  readonly inbound: Waiting
+  private readonly time = new ProcessTime()
+  private readonly cycle = new Mean()
+  private completed = 0
+  private busyAtStart = 0
+
+  constructor(id: string, stockSampleSeconds: number) {
+    this.id = id
+    this.inbound = new Waiting(stockSampleSeconds)
+  }
+
+  start(at: number): void {
+    this.set('processing', true, at)
+    this.busyAtStart = this.time.busySeconds
+  }
+
+  finish(at: number): void {
+    this.set('processing', false, at)
+    this.cycle.add(this.time.busySeconds - this.busyAtStart)
+    this.completed++
+  }
+
+  set(flag: 'processing' | 'changing' | 'down', value: boolean, at: number): void {
+    this.time.advance(at)
+    this.time[flag] = value
+  }
+
+  report(durationSeconds: number): ProcessReport {
+    this.time.advance(durationSeconds)
+    return {
+      id: this.id,
+      inbound: this.inbound.report(durationSeconds),
+      completed: this.completed,
+      cycleSeconds: this.cycle.value,
+      timeShares: this.time.shares(durationSeconds),
+    }
+  }
+}
+
+class Orders {
+  private readonly placedAt = new Map<number, number>()
+  private placed = 0
+  private fromStock = 0
+
+  place(order: number, at: number): void {
+    this.placedAt.set(order, at)
+    this.placed++
+  }
+
+  ship(order: number, at: number): void {
+    if (this.placedAt.get(order) === at) this.fromStock++
+    this.placedAt.delete(order)
+  }
+
+  report(): Report['service'] {
+    return {
+      orders: this.placed,
+      fillRate: this.placed === 0 ? 1 : this.fromStock / this.placed,
+      backlog: this.placedAt.size,
+    }
+  }
+}
+
+function bottleneck(processes: ProcessReport[]): string | null {
+  const [first, second] = processes.toSorted((a, b) => occupied(b.timeShares) - occupied(a.timeShares))
+  if (!first) return null
+  if (second && occupied(first.timeShares) - occupied(second.timeShares) < BOTTLENECK_MARGIN) return null
+  return first.id
+}
+
+function occupied(shares: TimeShares): number {
+  return shares.busy + shares.changeover + shares.down
+}
+
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0)
+}
