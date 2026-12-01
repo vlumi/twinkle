@@ -21,6 +21,8 @@ export interface ProcessReport {
   completed: number
   /** Mean time from start to finish of a piece, without the breakdowns in between. */
   cycleSeconds: number
+  /** Mean length of a changeover, without the breakdowns in between; zero when there was none. */
+  changeoverSeconds: number
   timeShares: TimeShares
 }
 

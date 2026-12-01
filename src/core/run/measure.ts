@@ -37,8 +37,8 @@ export function measure(run: Run, model: LineModel, options: MeasureOptions = {}
       stage(event.process).finish(event.at)
       waitingAfter(event.process).enter(event.item, event.at)
     },
-    changeoverStarted: (event) => stage(event.process).set('changing', true, event.at),
-    changeoverFinished: (event) => stage(event.process).set('changing', false, event.at),
+    changeoverStarted: (event) => stage(event.process).startChangeover(event.at),
+    changeoverFinished: (event) => stage(event.process).finishChangeover(event.at),
     down: (event) => stage(event.process).set('down', true, event.at),
     up: (event) => stage(event.process).set('down', false, event.at),
     ordered: (event) => orders.place(event.order, event.at),
@@ -104,8 +104,10 @@ class Stage {
   readonly inbound: Waiting
   private readonly time = new ProcessTime()
   private readonly cycle = new Mean()
+  private readonly changeover = new Mean()
   private completed = 0
   private busyAtStart = 0
+  private changingAtStart = 0
 
   constructor(id: string, stockSampleSeconds: number) {
     this.id = id
@@ -123,6 +125,16 @@ class Stage {
     this.completed++
   }
 
+  startChangeover(at: number): void {
+    this.set('changing', true, at)
+    this.changingAtStart = this.time.secondsOf('changeover')
+  }
+
+  finishChangeover(at: number): void {
+    this.set('changing', false, at)
+    this.changeover.add(this.time.secondsOf('changeover') - this.changingAtStart)
+  }
+
   set(flag: 'processing' | 'changing' | 'down', value: boolean, at: number): void {
     this.time.advance(at)
     this.time[flag] = value
@@ -135,6 +147,7 @@ class Stage {
       inbound: this.inbound.report(durationSeconds),
       completed: this.completed,
       cycleSeconds: this.cycle.value,
+      changeoverSeconds: this.changeover.value,
       timeShares: this.time.shares(durationSeconds),
     }
   }
