@@ -1,0 +1,64 @@
+{
+  "name": "Bracket line",
+  "shiftSeconds": 27000,
+  "supplier": {
+    "name": "Steel service center",
+    "deliveryInterval": { "kind": "constant", "value": 3600 },
+    "deliveryQuantity": 60
+  },
+  "processes": [
+    {
+      "id": "stamping",
+      "name": "Stamping",
+      "inbound": { "capacity": 240, "initialStock": 90 },
+      "cycleTime": { "kind": "lognormal", "mean": 25, "sd": 2 },
+      "changeover": { "kind": "constant", "value": 450 },
+      "operators": 1
+    },
+    {
+      "id": "welding",
+      "name": "Welding",
+      "inbound": { "capacity": 80, "initialStock": 30 },
+      "cycleTime": { "kind": "lognormal", "mean": 46, "sd": 7 },
+      "failures": {
+        "timeBetween": { "kind": "exponential", "mean": 7200 },
+        "timeToRepair": { "kind": "lognormal", "mean": 240, "sd": 120 }
+      },
+      "operators": 1
+    },
+    {
+      "id": "painting",
+      "name": "Painting",
+      "inbound": { "capacity": 60, "initialStock": 25 },
+      "cycleTime": { "kind": "lognormal", "mean": 42, "sd": 4 },
+      "changeover": { "kind": "constant", "value": 240 },
+      "failures": {
+        "timeBetween": { "kind": "exponential", "mean": 3600 },
+        "timeToRepair": { "kind": "lognormal", "mean": 300, "sd": 150 }
+      },
+      "operators": 1
+    },
+    {
+      "id": "assembly",
+      "name": "Assembly",
+      "inbound": { "capacity": 60, "initialStock": 20 },
+      "cycleTime": { "kind": "lognormal", "mean": 50, "sd": 9 },
+      "changeover": { "kind": "constant", "value": 60 },
+      "operators": 2
+    },
+    {
+      "id": "packing",
+      "name": "Inspection and packing",
+      "inbound": { "capacity": 40, "initialStock": 10 },
+      "cycleTime": { "kind": "lognormal", "mean": 30, "sd": 4 },
+      "operators": 1
+    }
+  ],
+  "finishedGoods": { "capacity": 200, "initialStock": 60 },
+  "customer": { "name": "Assembly plant", "demandPerShift": 450 },
+  "variants": [
+    { "id": "left", "share": 0.6 },
+    { "id": "right", "share": 0.4 }
+  ],
+  "schedule": { "pacemaker": "assembly", "batchSize": 30 }
+}

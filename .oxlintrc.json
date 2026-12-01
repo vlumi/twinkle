@@ -9,5 +9,23 @@
         "allowConstantExport": true
       }
     ]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["react", "react-dom", "node:*", "**/page/**"],
+                "message": "The core has no browser, framework or Node dependency."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }
