@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "sim": "node src/cli/sim.ts",
     "lint": "oxlint",
     "lint:md": "markdownlint-cli2",
     "format": "prettier --write .",

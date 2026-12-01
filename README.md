@@ -18,4 +18,12 @@ npm run dev   # the page
 npm run ci    # lint, markdown lint, format check, tests, build: the gate for a push
 ```
 
+The batch work runs from the command line, on Node's own TypeScript support with no build step:
+
+```sh
+npm run sim -- lines/sample.json --shifts 5 --seed 1
+```
+
+simulates the line, prints a one-screen summary and writes the events and the report under `runs/`. The same seed gives the same run.
+
 **The name.** A little twin. The line on the floor is the real one; twinkle is its small, blinking copy.
