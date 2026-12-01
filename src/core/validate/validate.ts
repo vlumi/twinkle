@@ -1,4 +1,4 @@
-import { calibrate } from '../calibrate/calibrate.ts'
+import { calibrate, type Difference } from '../calibrate/calibrate.ts'
 import { observe } from '../calibrate/observe.ts'
 import type { LineModel } from '../model/line.ts'
 import { measure } from '../run/measure.ts'
@@ -22,6 +22,8 @@ export interface Validation extends Comparisons {
   prediction: { seed: number; replications: number; durationSeconds: number }
   /** The calibrated model, starting from the stock counted at the start of the run it is tried against. */
   model: LineModel
+  /** What the calibration changed, and on how many observations. */
+  differences: Difference[]
   /** The mean relative error of the overall measures. */
   errorScore: number
   /** Whether every measure agrees with the run: of the line, of each process and of the finished goods. */
@@ -39,7 +41,8 @@ export function validate(
   const seed = options.seed ?? 1
   const replications = options.replications ?? 50
 
-  const model = startingFrom(calibrate(nominal, calibrationRuns).model, against)
+  const calibration = calibrate(nominal, calibrationRuns)
+  const model = startingFrom(calibration.model, against)
   const predictions = replicate(model, { seed, replications, durationSeconds: against.durationSeconds })
   const comparisons = compare(measure(against, model), predictions, model)
 
@@ -48,6 +51,7 @@ export function validate(
     against: originOf(against),
     prediction: { seed, replications, durationSeconds: against.durationSeconds },
     model,
+    differences: calibration.differences,
     ...comparisons,
     errorScore: average(comparisons.overall.map(relativeError)),
     holds: all(comparisons).every((comparison) => comparison.holds),
