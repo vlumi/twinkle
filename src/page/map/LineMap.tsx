@@ -15,10 +15,12 @@ interface LineMapProps {
   model: LineModel
   /** One or more sets of numbers to show side by side; the timeline follows the last. */
   columns: MapNumbers[]
+  /** What tells this map from another on the same page. */
+  title?: string
 }
 
 /** The material and information flow of a line, drawn in the notation of a value stream map. */
-export function LineMap({ model, columns }: LineMapProps) {
+export function LineMap({ model, columns, title }: LineMapProps) {
   const layout = layoutOf(model.processes.length)
   const count = model.processes.length
   const iconBottom = ICON.top + ICON.height
@@ -33,7 +35,7 @@ export function LineMap({ model, columns }: LineMapProps) {
       className={styles.map}
       viewBox={`0 0 ${layout.width} ${HEIGHT}`}
       role="img"
-      aria-label={`Value stream map of ${model.name}`}
+      aria-label={`${title ? `${title}: value` : 'Value'} stream map of ${model.name}`}
     >
       <Outside
         center={layout.supplierCenter}
