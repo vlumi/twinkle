@@ -7,6 +7,10 @@ export default defineConfig({
     projects: [
       {
         extends: true,
+        test: { name: 'core', environment: 'node', include: ['src/core/**/*.test.ts'] },
+      },
+      {
+        extends: true,
         test: {
           name: 'page',
           environment: 'jsdom',

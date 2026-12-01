@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.core.tsbuildinfo",
+    // No DOM and no Node: the core has to run unchanged in both.
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["src/core"]
+}
