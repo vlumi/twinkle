@@ -10,10 +10,22 @@ import { hasRoom, Station, Work, type Item } from './station.ts'
 export interface SimulationOptions {
   seed: number
   durationSeconds: number
+  disturbances?: Disturbances
+}
+
+/**
+ * What a real line does that a line model has no way to say. The twin simulates without any; the floor
+ * is made of them.
+ */
+export interface Disturbances {
+  /** Stretches or shrinks a cycle that starts at this time. */
+  cycleFactor?: (process: string, at: number) => number
+  /** Groups of processes that share one operator: only one process of a group runs a cycle at a time. */
+  sharedOperators?: string[][]
 }
 
 export function simulate(model: LineModel, options: SimulationOptions): Run {
-  const simulation = new LineSimulation(model, options.seed)
+  const simulation = new LineSimulation(model, options.seed, options.disturbances)
   return {
     line: model.name,
     source: 'simulation',
@@ -21,6 +33,11 @@ export function simulate(model: LineModel, options: SimulationOptions): Run {
     durationSeconds: options.durationSeconds,
     events: simulation.run(options.durationSeconds),
   }
+}
+
+interface Crew {
+  members: Station[]
+  busy: boolean
 }
 
 interface Order {
@@ -34,6 +51,8 @@ class LineSimulation {
   private readonly events: LineEvent[] = []
   private readonly stations: Station[]
   private readonly pacemaker: Station
+  private readonly crewOf = new Map<Station, Crew>()
+  private readonly cycleFactor: (process: string, at: number) => number
   private readonly finishedGoods = new PerVariant<Item>()
   private readonly backlog = new PerVariant<Order>()
   private readonly supply: Random
@@ -44,7 +63,7 @@ class LineSimulation {
   private orders = 0
   private releases = 0
 
-  constructor(model: LineModel, seed: number) {
+  constructor(model: LineModel, seed: number, disturbances: Disturbances = {}) {
     const random = new Random(seed)
     this.model = model
     this.supply = random.stream('supplier')
@@ -52,6 +71,12 @@ class LineSimulation {
     this.pacemaker = this.stations.find((station) => station.process.id === model.schedule.pacemaker)!
     this.batches = batchSequence(model.variants)
     this.demand = batchSequence(model.variants)
+
+    this.cycleFactor = disturbances.cycleFactor ?? (() => 1)
+    for (const ids of disturbances.sharedOperators ?? []) {
+      const crew: Crew = { members: this.stations.filter((station) => ids.includes(station.process.id)), busy: false }
+      for (const member of crew.members) this.crewOf.set(member, crew)
+    }
   }
 
   run(durationSeconds: number): LineEvent[] {
@@ -138,13 +163,18 @@ class LineSimulation {
     if (!item || !station.isFree) return
     if (station.needsChangeoverFor(item)) return this.changeOver(station, item.variant)
     if (station === this.pacemaker && this.releases === 0) return
+    const crew = this.crewOf.get(station)
+    if (crew?.busy) return
 
     if (station === this.pacemaker) this.releases--
+    if (crew) crew.busy = true
     station.inbound.shift()
     station.setup = item.variant
     station.processing = item
     this.emit({ kind: 'started', process: station.process.id, item: item.id })
-    station.work = new Work(this.clock, station.cycles.sample(station.process.cycleTime), () => this.finish(station))
+    const seconds =
+      station.cycles.sample(station.process.cycleTime) * this.cycleFactor(station.process.id, this.clock.now)
+    station.work = new Work(this.clock, seconds, () => this.finish(station))
 
     const upstream = this.stations[this.stations.indexOf(station) - 1]
     if (upstream) this.tryHandOver(upstream)
@@ -186,7 +216,18 @@ class LineSimulation {
     station.processing = undefined
     station.outgoing = item
     this.emit({ kind: 'finished', process: station.process.id, item: item.id })
+    this.passOperatorOn(station)
     this.tryHandOver(station)
+  }
+
+  /** The others who share the operator get the first chance at the next cycle, so that nobody is starved of them. */
+  private passOperatorOn(station: Station): void {
+    const crew = this.crewOf.get(station)
+    if (!crew) return
+    crew.busy = false
+    for (const member of crew.members) {
+      if (member !== station) this.tryStart(member)
+    }
   }
 
   private tryHandOver(station: Station): void {

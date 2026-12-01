@@ -263,6 +263,43 @@ describe('simulate, with changeovers', () => {
   })
 })
 
+describe('simulate, with disturbances', () => {
+  it('scales each cycle by the factor in force when it starts', () => {
+    const line = saturatedLine([process('a', { kind: 'constant', value: 10 })])
+
+    const { events } = simulate(line, {
+      seed: 1,
+      durationSeconds: 100,
+      disturbances: { cycleFactor: (_process, at) => (at < 20 ? 1 : 2) },
+    })
+
+    const finishes = events.filter((event) => event.kind === 'finished').map((event) => event.at)
+    expect(finishes.slice(0, 4)).toEqual([11, 21, 41, 61])
+  })
+
+  it('lets only one of the processes that share an operator run at a time, in turns', () => {
+    const line = saturatedLine([
+      process('a', { kind: 'constant', value: 10 }),
+      process('b', { kind: 'constant', value: 10 }, 5),
+    ])
+
+    const { events } = simulate(line, {
+      seed: 1,
+      durationSeconds: 60,
+      disturbances: { sharedOperators: [['a', 'b']] },
+    })
+
+    expect(events.flatMap((event) => (event.kind === 'started' ? [`${event.at} ${event.process}`] : []))).toEqual([
+      '1 a',
+      '11 b',
+      '21 a',
+      '31 b',
+      '41 a',
+      '51 b',
+    ])
+  })
+})
+
 describe('simulate, against the nominal numbers', () => {
   it('runs a saturated process at its nominal capacity, changeovers and breakdowns included', () => {
     const line = saturatedLine([process('a', { kind: 'lognormal', mean: 40, sd: 6 })])
