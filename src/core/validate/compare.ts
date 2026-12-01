@@ -1,7 +1,8 @@
 import type { LineModel } from '../model/line.ts'
 import { taktSeconds } from '../model/nominal.ts'
+import { overallMeasures } from '../run/overall.ts'
 import type { BufferReport, ProcessReport, Report } from '../run/report.ts'
-import { average, deviation, sum } from '../stats/moments.ts'
+import { average, deviation } from '../stats/moments.ts'
 
 export type Measure = 'throughput' | 'lead time' | 'stock' | 'wait' | 'cycle time' | 'occupied'
 
@@ -77,24 +78,6 @@ export function compare(measured: Report, replications: Report[], model: LineMod
 /** How far outside its tolerance a comparison falls: one is the edge, above it the comparison is off. */
 export function excess(comparison: Comparison): number {
   return Math.abs(comparison.measured - comparison.predicted) / comparison.tolerance
-}
-
-export interface OverallMeasures {
-  /** Pieces per shift. */
-  throughput: number
-  /** Seconds. */
-  leadTime: number
-  /** Pieces in all buffers together, on average. */
-  stock: number
-}
-
-/** The measures of the line as a whole: what a validation scores and a sensitivity analysis watches. */
-export function overallMeasures(report: Report): OverallMeasures {
-  return {
-    throughput: report.throughputPerShift,
-    leadTime: report.leadTimeSeconds,
-    stock: sum(report.processes.map((process) => process.inbound.stock.mean)) + report.finishedGoods.stock.mean,
-  }
 }
 
 function occupied(process: ProcessReport): number {

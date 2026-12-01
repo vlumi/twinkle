@@ -1,10 +1,10 @@
 import type { Parameter } from '../calibrate/calibrate.ts'
 import { scaled } from '../model/distribution.ts'
 import type { LineModel, Process } from '../model/line.ts'
+import { overallMeasures, type OverallMeasures } from '../run/overall.ts'
 import type { Report } from '../run/report.ts'
+import { replicate } from '../sim/replicate.ts'
 import { average } from '../stats/moments.ts'
-import { overallMeasures, type OverallMeasures } from './compare.ts'
-import { replicate } from './validate.ts'
 
 export type Lever = Exclude<Parameter, 'stock' | 'cycle time spread'>
 
