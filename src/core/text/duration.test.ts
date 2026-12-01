@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { formatDuration } from './duration.ts'
+import { formatDuration, formatDurationShort } from './duration.ts'
 
 it.each([
   [0, '0 s'],
@@ -12,4 +12,17 @@ it.each([
   [86_400, '24 h'],
 ])('formats %d seconds as %s', (seconds, text) => {
   expect(formatDuration(seconds)).toBe(text)
+})
+
+it.each([
+  [0, '0 s'],
+  [45.12, '45.1 s'],
+  [99.9, '99.9 s'],
+  [99.96, '1.7 min'],
+  [450, '7.5 min'],
+  [3600, '60 min'],
+  [5970, '1.7 h'],
+  [12_274, '3.4 h'],
+])('formats %d seconds in one unit as %s', (seconds, text) => {
+  expect(formatDurationShort(seconds)).toBe(text)
 })
