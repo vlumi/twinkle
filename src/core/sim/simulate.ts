@@ -1,10 +1,11 @@
-import type { Buffer, LineModel, Process } from '../model/line.ts'
+import type { LineModel } from '../model/line.ts'
 import { taktSeconds } from '../model/nominal.ts'
 import { batchSequence } from '../model/schedule.ts'
 import { CUSTOMER, type LineEvent, type Run } from '../run/run.ts'
 import { Clock } from './clock.ts'
-import { Queue } from './queue.ts'
+import { PerVariant } from './per-variant.ts'
 import { Random } from './random.ts'
+import { hasRoom, Station, type Item } from './station.ts'
 
 export interface SimulationOptions {
   seed: number
@@ -22,63 +23,9 @@ export function simulate(model: LineModel, options: SimulationOptions): Run {
   }
 }
 
-interface Item {
-  id: number
-  variant: string
-}
-
 interface Order {
   id: number
   variant: string
-}
-
-/** A process with the buffer in front of it. A finished piece stays in the process until there is room for it downstream. */
-class Station {
-  readonly process: Process
-  readonly inbound = new Queue<Item>()
-  readonly random: Random
-  processing: Item | undefined
-  outgoing: Item | undefined
-
-  constructor(process: Process, random: Random) {
-    this.process = process
-    this.random = random
-  }
-
-  get hasRoom(): boolean {
-    return hasRoom(this.process.inbound, this.inbound.length)
-  }
-
-  get isFree(): boolean {
-    return !this.processing && !this.outgoing
-  }
-}
-
-function hasRoom(buffer: Buffer, stock: number): boolean {
-  return buffer.capacity === undefined || stock < buffer.capacity
-}
-
-/** Stock and waiting orders, kept per variant: the customer asks for a variant, not for the oldest piece. */
-class PerVariant<T> {
-  private readonly queues = new Map<string, Queue<T>>()
-  private count = 0
-
-  get length(): number {
-    return this.count
-  }
-
-  push(variant: string, entry: T): void {
-    let queue = this.queues.get(variant)
-    if (!queue) this.queues.set(variant, (queue = new Queue()))
-    queue.push(entry)
-    this.count++
-  }
-
-  shift(variant: string): T | undefined {
-    const entry = this.queues.get(variant)?.shift()
-    if (entry !== undefined) this.count--
-    return entry
-  }
 }
 
 class LineSimulation {
