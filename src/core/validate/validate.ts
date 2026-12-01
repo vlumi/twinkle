@@ -2,9 +2,8 @@ import { calibrate, type Difference } from '../calibrate/calibrate.ts'
 import { observe } from '../calibrate/observe.ts'
 import type { LineModel } from '../model/line.ts'
 import { measure } from '../run/measure.ts'
-import type { Report } from '../run/report.ts'
 import { CUSTOMER, type Run, type RunOrigin } from '../run/run.ts'
-import { simulate } from '../sim/simulate.ts'
+import { replicate } from '../sim/replicate.ts'
 import { average } from '../stats/moments.ts'
 import { compare, excess, type Comparison, type Comparisons } from './compare.ts'
 
@@ -57,16 +56,6 @@ export function validate(
     holds: all(comparisons).every((comparison) => comparison.holds),
     errorLivesAt: worstProcess(comparisons),
   }
-}
-
-export function replicate(
-  model: LineModel,
-  options: { seed: number; replications: number; durationSeconds: number },
-): Report[] {
-  return Array.from({ length: options.replications }, (_, index) => {
-    const run = simulate(model, { seed: options.seed + index, durationSeconds: options.durationSeconds })
-    return measure(run, model)
-  })
 }
 
 /**
