@@ -23,9 +23,15 @@ function outcome(measure: string): string[] {
     .map((cell) => cell.textContent!)
 }
 
+/** Without a floor run the what-if is tried on the nominal model, whose numbers these tests know. */
+async function renderOnNominalModel() {
+  render(<App />)
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+}
+
 describe('what if', () => {
-  it('offers every lever the line has, with its current value', () => {
-    render(<App />)
+  it('offers every lever the line has, with its current value', async () => {
+    await renderOnNominalModel()
     const options = within(screen.getByRole('combobox', { name: 'Add a change' })).getAllByRole('option')
     expect(options.map((option) => option.textContent)).toEqual(
       expect.arrayContaining([
@@ -39,13 +45,13 @@ describe('what if', () => {
     expect(options.map((option) => option.textContent)).not.toContain('Welding: changeover')
   })
 
-  it('shows one map until something is changed', () => {
-    render(<App />)
+  it('shows one map until something is changed', async () => {
+    await renderOnNominalModel()
     expect(screen.getAllByRole('img')).toHaveLength(1)
   })
 
   it('starts a change from the current value, which changes nothing yet', async () => {
-    render(<App />)
+    await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')
 
     expect(within(screen.getByRole('list', { name: 'Changes' })).getByText('was 42 s')).toBeInTheDocument()
@@ -55,7 +61,7 @@ describe('what if', () => {
   })
 
   it('draws the line and its what-if as two maps', async () => {
-    render(<App />)
+    await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')
 
     expect(screen.getByRole('img', { name: 'Baseline: value stream map of Bracket line' })).toBeInTheDocument()
@@ -63,7 +69,7 @@ describe('what if', () => {
   })
 
   it('moves the bottleneck when the bottleneck is relieved', async () => {
-    render(<App />)
+    await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')
     await set('Painting: cycle time, s', '30')
 
@@ -75,7 +81,7 @@ describe('what if', () => {
   })
 
   it('draws the what-if map from the changed line', async () => {
-    render(<App />)
+    await renderOnNominalModel()
     await add('Line: batch size (30 pieces)')
     await set('Line: batch size, pieces', '10')
 
@@ -84,7 +90,7 @@ describe('what if', () => {
   })
 
   it('does not offer a lever that is already being changed', async () => {
-    render(<App />)
+    await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')
 
     const options = within(screen.getByRole('combobox', { name: 'Add a change' })).getAllByRole('option')
@@ -92,7 +98,7 @@ describe('what if', () => {
   })
 
   it('goes back to one map when the last change is removed', async () => {
-    render(<App />)
+    await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')
     await userEvent.click(screen.getByRole('button', { name: 'Remove Painting: cycle time' }))
 
@@ -101,7 +107,7 @@ describe('what if', () => {
   })
 
   it('drops the changes when another line is loaded', async () => {
-    render(<App />)
+    await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')
     const file = new File([JSON.stringify({ ...sample, name: 'Other line' })], 'other.json')
 

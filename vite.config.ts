@@ -16,6 +16,8 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/page/**/*.test.{ts,tsx}'],
           setupFiles: ['./src/page/test/setup.ts'],
+          // A page test simulates, calibrates and validates the sample line on every change it makes.
+          testTimeout: 20_000,
         },
       },
     ],

@@ -7,6 +7,7 @@
   --border: rgb(255 255 255 / 0.16);
   --border-strong: rgb(255 255 255 / 0.45);
   --alert: #ff8f7a;
+  --good: #7fd4a0;
   --nominal: #a3a9bd;
   --simulated: #8fb4ff;
   --measured: #f2c55c;
@@ -31,6 +32,7 @@
     --border: rgb(0 0 0 / 0.16);
     --border-strong: rgb(0 0 0 / 0.5);
     --alert: #c2391f;
+    --good: #1c7a45;
     --nominal: #5a6178;
     --simulated: #2456c9;
     --measured: #9a6400;
