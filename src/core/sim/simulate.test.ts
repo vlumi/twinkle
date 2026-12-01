@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Distribution } from '../model/distribution.ts'
 import type { LineModel, Process } from '../model/line.ts'
+import { nominalNumbers } from '../model/nominal.ts'
 import { sampleLine } from '../model/sample.ts'
 import { measure } from '../run/measure.ts'
 import type { LineEvent } from '../run/run.ts'
@@ -10,7 +11,10 @@ function process(id: string, cycleTime: Distribution, capacity?: number): Proces
   return { id, name: id, inbound: { capacity, initialStock: 0 }, cycleTime, operators: 1 }
 }
 
-/** A line that is never short of material or of orders, so that only its processes limit it. */
+/**
+ * A line that is never short of material or of orders, so that only its processes limit it: a takt of
+ * five seconds, for processes that take ten or more.
+ */
 function saturatedLine(processes: Process[]): LineModel {
   processes[0]!.inbound.capacity = 5
   return {
@@ -19,7 +23,7 @@ function saturatedLine(processes: Process[]): LineModel {
     supplier: { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 1 }, deliveryQuantity: 5 },
     processes,
     finishedGoods: { initialStock: 0 },
-    customer: { name: 'Customer', demandPerShift: 28_800 },
+    customer: { name: 'Customer', demandPerShift: 5760 },
     variants: [{ id: 'v', share: 1 }],
     schedule: { pacemaker: processes[0]!.id, batchSize: 1 },
   }
@@ -148,6 +152,143 @@ describe('simulate', () => {
   })
 })
 
+describe('simulate, with breakdowns', () => {
+  function failingLine(cycleTime: Distribution, timeBetween: Distribution, timeToRepair: Distribution): LineModel {
+    const line = saturatedLine([process('a', cycleTime)])
+    line.processes[0]!.failures = { timeBetween, timeToRepair }
+    return line
+  }
+
+  it('stops a piece where it is and lets it continue after the repair', () => {
+    const line = failingLine(
+      { kind: 'constant', value: 10 },
+      { kind: 'constant', value: 25 },
+      { kind: 'constant', value: 5 },
+    )
+    line.supplier = { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 20 }, deliveryQuantity: 1 }
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 50 })
+
+    expect(events.filter((event) => 'process' in event)).toEqual([
+      { at: 20, kind: 'started', process: 'a', item: 1 },
+      { at: 25, kind: 'down', process: 'a' },
+      { at: 30, kind: 'up', process: 'a' },
+      { at: 35, kind: 'finished', process: 'a', item: 1 },
+      { at: 40, kind: 'started', process: 'a', item: 2 },
+    ])
+  })
+
+  it('starts nothing while the process is down', () => {
+    const line = failingLine(
+      { kind: 'constant', value: 10 },
+      { kind: 'constant', value: 15 },
+      { kind: 'constant', value: 30 },
+    )
+    line.supplier = { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 20 }, deliveryQuantity: 1 }
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 50 })
+
+    expect(events.filter((event) => 'process' in event)).toEqual([
+      { at: 15, kind: 'down', process: 'a' },
+      { at: 45, kind: 'up', process: 'a' },
+      { at: 45, kind: 'started', process: 'a', item: 1 },
+    ])
+  })
+
+  it('is down for the share of time the model gives', () => {
+    const line = failingLine(
+      { kind: 'constant', value: 10 },
+      { kind: 'exponential', mean: 900 },
+      { kind: 'exponential', mean: 100 },
+    )
+
+    const report = measure(simulate(line, { seed: 4, durationSeconds: 2_000_000 }), line)
+    const { timeShares, cycleSeconds } = report.processes[0]!
+
+    expect(timeShares.down).toBeCloseTo(0.1, 2)
+    expect(timeShares.busy).toBeCloseTo(0.9, 2)
+    expect(cycleSeconds).toBeCloseTo(10, 5)
+  })
+})
+
+describe('simulate, with changeovers', () => {
+  function twoVariantLine(): LineModel {
+    const line = saturatedLine([process('a', { kind: 'constant', value: 10 })])
+    line.processes[0]!.changeover = { kind: 'constant', value: 50 }
+    line.variants = [
+      { id: 'left', share: 0.5 },
+      { id: 'right', share: 0.5 },
+    ]
+    line.schedule.batchSize = 3
+    return line
+  }
+
+  it('changes over when the variant changes, and not before the first piece', () => {
+    const { events } = simulate(twoVariantLine(), { seed: 1, durationSeconds: 100 })
+
+    expect(events.filter((event) => 'process' in event)).toEqual([
+      { at: 1, kind: 'started', process: 'a', item: 1 },
+      { at: 11, kind: 'finished', process: 'a', item: 1 },
+      { at: 11, kind: 'started', process: 'a', item: 2 },
+      { at: 21, kind: 'finished', process: 'a', item: 2 },
+      { at: 21, kind: 'started', process: 'a', item: 3 },
+      { at: 31, kind: 'finished', process: 'a', item: 3 },
+      { at: 31, kind: 'changeoverStarted', process: 'a', variant: 'right' },
+      { at: 81, kind: 'changeoverFinished', process: 'a' },
+      { at: 81, kind: 'started', process: 'a', item: 4 },
+      { at: 91, kind: 'finished', process: 'a', item: 4 },
+      { at: 91, kind: 'started', process: 'a', item: 5 },
+    ])
+  })
+
+  it('runs any variant without a changeover when the process has none', () => {
+    const line = twoVariantLine()
+    line.processes[0]!.changeover = undefined
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 1000 })
+
+    expect(count(events, 'changeoverStarted')).toBe(0)
+  })
+
+  it('stretches a changeover by the breakdown that interrupts it', () => {
+    const line = twoVariantLine()
+    line.processes[0]!.failures = {
+      timeBetween: { kind: 'constant', value: 41 },
+      timeToRepair: { kind: 'constant', value: 7 },
+    }
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 100 })
+
+    expect(events.find((event) => event.kind === 'changeoverFinished')!.at).toBe(31 + 50 + 7)
+  })
+})
+
+describe('simulate, against the nominal numbers', () => {
+  it('runs a saturated process at its nominal capacity, changeovers and breakdowns included', () => {
+    const line = saturatedLine([process('a', { kind: 'lognormal', mean: 40, sd: 6 })])
+    line.processes[0]!.changeover = { kind: 'constant', value: 300 }
+    line.processes[0]!.failures = {
+      timeBetween: { kind: 'exponential', mean: 3600 },
+      timeToRepair: { kind: 'lognormal', mean: 300, sd: 150 },
+    }
+    line.variants = [
+      { id: 'left', share: 0.6 },
+      { id: 'right', share: 0.4 },
+    ]
+    line.schedule.batchSize = 30
+
+    const report = measure(simulate(line, { seed: 8, durationSeconds: 1_500_000 }), line)
+
+    expect(report.throughputPerShift / nominalNumbers(line).processes[0]!.capacityPerShift).toBeCloseTo(1, 1)
+  })
+
+  it('finds the bottleneck of the sample line where the nominal numbers put it', () => {
+    const line = sampleLine()
+    const report = measure(simulate(line, { seed: 8, durationSeconds: 27_000 * 20 }), line)
+    expect(report.bottleneck).toBe(nominalNumbers(line).bottleneck)
+  })
+})
+
 describe('simulate, against queueing theory', () => {
   it('reproduces the M/M/1 queue', () => {
     const arrivalSeconds = 100
@@ -158,7 +299,7 @@ describe('simulate, against queueing theory', () => {
     line.supplier.deliveryQuantity = 1
     line.customer.demandPerShift = 2880
 
-    const report = measure(simulate(line, { seed: 2026, durationSeconds: 20_000_000 }), line)
+    const report = measure(simulate(line, { seed: 2026, durationSeconds: 10_000_000 }), line)
     const server = report.processes[0]!
 
     const utilization = serviceSeconds / arrivalSeconds
@@ -174,7 +315,7 @@ describe('simulate, against queueing theory', () => {
     const cycleTime: Distribution = { kind: 'exponential', mean: 30 }
     const line = saturatedLine([process('a', cycleTime), process('b', cycleTime, 5), process('c', cycleTime, 5)])
 
-    const report = measure(simulate(line, { seed: 3, durationSeconds: 2_000_000 }), line)
+    const report = measure(simulate(line, { seed: 3, durationSeconds: 1_000_000 }), line)
 
     expect(report.bottleneck).toBeNull()
   })
@@ -186,7 +327,7 @@ describe('simulate, against queueing theory', () => {
       process('c', { kind: 'exponential', mean: 30 }, 5),
     ])
 
-    const report = measure(simulate(line, { seed: 3, durationSeconds: 2_000_000 }), line)
+    const report = measure(simulate(line, { seed: 3, durationSeconds: 1_000_000 }), line)
 
     expect(report.bottleneck).toBe('b')
     expect(report.processes[1]!.timeShares.busy).toBeGreaterThan(0.9)

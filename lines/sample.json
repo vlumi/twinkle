@@ -42,7 +42,7 @@
       "id": "assembly",
       "name": "Assembly",
       "inbound": { "capacity": 60, "initialStock": 20 },
-      "cycleTime": { "kind": "lognormal", "mean": 50, "sd": 9 },
+      "cycleTime": { "kind": "lognormal", "mean": 46, "sd": 8 },
       "changeover": { "kind": "constant", "value": 60 },
       "operators": 2
     },
