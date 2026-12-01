@@ -113,12 +113,12 @@ class Stage {
 
   start(at: number): void {
     this.set('processing', true, at)
-    this.busyAtStart = this.time.busySeconds
+    this.busyAtStart = this.time.secondsOf('busy')
   }
 
   finish(at: number): void {
     this.set('processing', false, at)
-    this.cycle.add(this.time.busySeconds - this.busyAtStart)
+    this.cycle.add(this.time.secondsOf('busy') - this.busyAtStart)
     this.completed++
   }
 
