@@ -38,7 +38,7 @@ The question twinkle exists to answer is the one that sets off the alarm: when a
 
 ## Milestones
 
-### M0 — Bootstrap
+### M0 — Bootstrap (done 2026-12-01)
 
 This document, the README, the rules, the toolchain (Vite, React, TypeScript, Vitest, oxlint, prettier, markdownlint) and CI. An empty page that builds.
 
