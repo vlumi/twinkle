@@ -46,7 +46,7 @@ This document, the README, the rules, the toolchain (Vite, React, TypeScript, Vi
 
 The model schema with its types and a validator, a sample line of five processes with buffers and a customer, and the derived numbers that need no simulation: takt time, nominal value-added time, nominal lead time from the stock on hand by Little's law. Tests on the arithmetic.
 
-### M2 — The simulator
+### M2 — The simulator (done 2026-12-01)
 
 The discrete-event engine (clock, event queue, seeded random numbers) and the line on top of it: processes pulling from the buffer before and pushing to the one after, blocking when full and starving when empty, breakdowns and repairs, changeovers. A shift of N hours, with the outputs listed above as a JSON report and a one-screen text summary. `npm run sim -- lines/sample.json`. Tests: a single process with exponential arrivals reproduces the M/M/1 numbers; a balanced line has no bottleneck; a slow process in the middle becomes one.
 
