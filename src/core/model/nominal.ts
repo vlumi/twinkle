@@ -1,3 +1,4 @@
+import { sum } from '../stats/moments.ts'
 import { mean } from './distribution.ts'
 import type { LineModel, Process } from './line.ts'
 import { changeoverRate } from './schedule.ts'
@@ -71,8 +72,4 @@ export function nominalNumbers(model: LineModel): NominalNumbers {
     finishedGoodsWaitingSeconds,
     bottleneck: processes.reduce((worst, process) => (process.utilization > worst.utilization ? process : worst)).id,
   }
-}
-
-function sum(values: number[]): number {
-  return values.reduce((total, value) => total + value, 0)
 }

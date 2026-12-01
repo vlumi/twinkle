@@ -1,6 +1,7 @@
 import { mean, standardDeviation, type Distribution } from '../model/distribution.ts'
 import type { Buffer, Failures, LineModel, Process } from '../model/line.ts'
 import { CUSTOMER, type Run } from '../run/run.ts'
+import { average, deviation } from '../stats/moments.ts'
 import { observe, type ProcessObservations } from './observe.ts'
 
 export interface Calibration {
@@ -93,7 +94,7 @@ function fitted(nominal: Distribution, samples: number[]): Distribution {
   if (samples.length === 0) return nominal
   const refitted = withMean(nominal, average(samples))
   if (refitted.kind !== 'normal' && refitted.kind !== 'lognormal') return refitted
-  return samples.length < ENOUGH_FOR_SPREAD ? refitted : { ...refitted, sd: rounded(sampleDeviation(samples)) }
+  return samples.length < ENOUGH_FOR_SPREAD ? refitted : { ...refitted, sd: rounded(deviation(samples)) }
 }
 
 /** Moves the mean and keeps the coefficient of variation. */
@@ -108,15 +109,6 @@ function withMean(distribution: Distribution, to: number): Distribution {
     case 'lognormal':
       return { kind: distribution.kind, mean: value, sd: rounded((distribution.sd / distribution.mean) * to) }
   }
-}
-
-function average(values: number[]): number {
-  return values.reduce((sum, value) => sum + value, 0) / values.length
-}
-
-function sampleDeviation(values: number[]): number {
-  const center = average(values)
-  return Math.sqrt(values.reduce((sum, value) => sum + (value - center) ** 2, 0) / (values.length - 1))
 }
 
 /** To the millisecond: the model is read by people too. */

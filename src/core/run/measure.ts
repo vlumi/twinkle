@@ -1,5 +1,6 @@
 import type { LineModel } from '../model/line.ts'
 import type { BufferReport, ProcessReport, Report, TimeShares } from './report.ts'
+import { sum } from '../stats/moments.ts'
 import { CUSTOMER, type LineEvent, type Run } from './run.ts'
 import { Mean, ProcessTime, StockLevel } from './tally.ts'
 
@@ -172,8 +173,4 @@ function bottleneck(processes: ProcessReport[]): string | null {
 
 function occupied(shares: TimeShares): number {
   return shares.busy + shares.changeover + shares.down
-}
-
-function sum(values: number[]): number {
-  return values.reduce((total, value) => total + value, 0)
 }
