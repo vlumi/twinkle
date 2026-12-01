@@ -1,0 +1,11 @@
+# twinkle
+
+A small digital twin of a production line, and the question of whether it can be trusted.
+
+A line is described as data: processes, the buffers between them, the customer pulling from the end. A discrete-event simulation runs on it. A fake shop floor emits the events a real one would, from a line that differs from the model in ways the model does not know. Calibration fits the model to one run; validation checks it against another; the map shows the nominal, simulated and measured numbers side by side, and a what-if shows where the bottleneck moves when a parameter changes.
+
+It is an experiment for learning the domain by building it, not a product. The thing under test is not the line but the twin: how far from a measured run a simulation still means anything.
+
+[SCOPE.md](SCOPE.md) says what is planned and in which order, [AGENTS.md](AGENTS.md) how to work on it.
+
+**The name.** A little twin. The line on the floor is the real one; twinkle is its small, blinking copy.

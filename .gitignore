@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+
+# Runs: generated floor events and simulation output, never committed (npm run floor, npm run sim)
+runs/
