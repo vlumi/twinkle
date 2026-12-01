@@ -32,4 +32,10 @@ npm run floor -- lines/sample.json --shifts 5
 
 records five shifts on the fake floor, one JSONL run per shift with seeds counting up from `--seed`. The floor runs a hidden line that differs from the model: its parameters are off (`--no-noise`), its cycles slow down over the shift (`--no-drift`), and two of its processes share an operator (`--no-shared-operator`).
 
+```sh
+npm run calibrate -- lines/sample.json runs/sample-floor-1.jsonl runs/sample-floor-2.jsonl
+```
+
+fits the model to the runs given, prints each parameter next to its nominal value and writes the calibrated model under `runs/`.
+
 **The name.** A little twin. The line on the floor is the real one; twinkle is its small, blinking copy.

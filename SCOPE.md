@@ -54,9 +54,9 @@ The discrete-event engine (clock, event queue, seeded random numbers) and the li
 
 The hidden true line and the event generator, with the noise, the drift and the unmodelled effect switchable. `npm run floor -- lines/sample.json --shifts 5` writes one JSONL run per shift under `runs/`. Tests: the generated events are consistent (every start has an end, downtime never overlaps processing).
 
-### M4 — Calibration
+### M4 — Calibration (done 2026-12-01)
 
-Cycle time distributions, availability and changeover estimated from a run, the calibrated model written next to the nominal one, and the difference reported per process. `npm run calibrate -- runs/<run>`. Tests: calibration on a run generated from known parameters recovers them within tolerance.
+Cycle time distributions, availability and changeover estimated from a run, the calibrated model written next to the nominal one, and the difference reported per process. `npm run calibrate -- lines/sample.json runs/<run>`. Tests: calibration on a run generated from known parameters recovers them within tolerance.
 
 ### M5 — Validation
 

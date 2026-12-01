@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util'
 import { recordShift } from '../core/floor/record.ts'
-import { formatDuration } from '../core/model/duration.ts'
 import { measure } from '../core/run/measure.ts'
+import { formatDuration } from '../core/text/duration.ts'
 import { inRuns, readLine, stem, UsageError, writeRun } from './files.ts'
 import { main, positiveInteger, seedNumber } from './main.ts'
 

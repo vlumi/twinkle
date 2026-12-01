@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import type { LineModel } from '../core/model/line.ts'
 import { parseLineModel } from '../core/model/parse.ts'
-import { toJsonl } from '../core/run/jsonl.ts'
+import { fromJsonl, toJsonl } from '../core/run/jsonl.ts'
 import type { Run } from '../core/run/run.ts'
 
 export class UsageError extends Error {}
@@ -14,13 +14,29 @@ export function readLine(path: string): LineModel {
   throw new UsageError([`${path} is not a valid line:`, ...issues].join('\n'))
 }
 
-function readJson(path: string): unknown {
-  let text: string
+/** A run of the line given: one recorded on another line would be measured against the wrong processes. */
+export function readRun(path: string, model: LineModel): Run {
+  let run: Run
   try {
-    text = readFileSync(path, 'utf8')
+    run = fromJsonl(readText(path))
+  } catch (error) {
+    if (error instanceof UsageError) throw error
+    throw new UsageError(`${path} is not a run: ${(error as Error).message}`)
+  }
+  if (run.line !== model.name) throw new UsageError(`${path} is a run of "${run.line}", not of "${model.name}"`)
+  return run
+}
+
+function readText(path: string): string {
+  try {
+    return readFileSync(path, 'utf8')
   } catch {
     throw new UsageError(`cannot read ${path}`)
   }
+}
+
+function readJson(path: string): unknown {
+  const text = readText(path)
   try {
     return JSON.parse(text)
   } catch {
