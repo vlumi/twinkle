@@ -57,7 +57,7 @@ export class StockLevel {
   }
 }
 
-type Activity = keyof TimeShares
+export type Activity = keyof TimeShares
 
 /**
  * How a process spends its time. A breakdown overrides whatever it interrupts, and a changeover whatever
@@ -76,8 +76,8 @@ export class ProcessTime {
     this.since = to
   }
 
-  get busySeconds(): number {
-    return this.seconds.busy
+  secondsOf(activity: Activity): number {
+    return this.seconds[activity]
   }
 
   shares(durationSeconds: number): TimeShares {

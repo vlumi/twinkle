@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest'
+import { sampleLine } from '../model/sample.ts'
+import type { LineEvent, Run } from '../run/run.ts'
+import { observe } from './observe.ts'
+
+function runOf(events: LineEvent[], durationSeconds = 100): Run {
+  return { line: 'Bracket line', source: 'floor', seed: 1, durationSeconds, events }
+}
+
+const line = sampleLine()
+
+describe('observe', () => {
+  it('times a cycle without the breakdown inside it', () => {
+    const run = runOf([
+      { at: 10, kind: 'started', process: 'welding', item: 1 },
+      { at: 20, kind: 'down', process: 'welding' },
+      { at: 50, kind: 'up', process: 'welding' },
+      { at: 60, kind: 'finished', process: 'welding', item: 1 },
+    ])
+
+    const welding = observe([run], line).processes.get('welding')!
+
+    expect(welding.cycles).toEqual([20])
+    expect(welding.repairs).toEqual([30])
+    expect(welding.failures).toBe(1)
+    expect(welding.upSeconds).toBe(70)
+  })
+
+  it('times a changeover without the breakdown inside it', () => {
+    const run = runOf([
+      { at: 0, kind: 'changeoverStarted', process: 'painting', variant: 'right' },
+      { at: 5, kind: 'down', process: 'painting' },
+      { at: 15, kind: 'up', process: 'painting' },
+      { at: 40, kind: 'changeoverFinished', process: 'painting' },
+    ])
+
+    expect(observe([run], line).processes.get('painting')!.changeovers).toEqual([30])
+  })
+
+  it('leaves out what the end of the run cuts short, but counts the failure', () => {
+    const run = runOf([
+      { at: 10, kind: 'started', process: 'welding', item: 1 },
+      { at: 80, kind: 'down', process: 'welding' },
+    ])
+
+    const welding = observe([run], line).processes.get('welding')!
+
+    expect(welding.cycles).toEqual([])
+    expect(welding.repairs).toEqual([])
+    expect(welding.failures).toBe(1)
+    expect(welding.upSeconds).toBe(80)
+  })
+
+  it('pools runs, each starting afresh', () => {
+    const cut = runOf([{ at: 90, kind: 'started', process: 'welding', item: 1 }])
+    const whole = runOf([
+      { at: 10, kind: 'started', process: 'welding', item: 2 },
+      { at: 25, kind: 'finished', process: 'welding', item: 2 },
+    ])
+
+    const welding = observe([cut, whole], line).processes.get('welding')!
+
+    expect(welding.cycles).toEqual([15])
+    expect(welding.upSeconds).toBe(200)
+  })
+
+  it('counts the stock found at the start of each run', () => {
+    const first = runOf([
+      { at: 0, kind: 'counted', item: 1, variant: 'left', before: 'customer' },
+      { at: 0, kind: 'counted', item: 2, variant: 'left', before: 'customer' },
+      { at: 0, kind: 'counted', item: 3, variant: 'left', before: 'welding' },
+    ])
+    const second = runOf([{ at: 0, kind: 'counted', item: 1, variant: 'left', before: 'customer' }])
+
+    const { stockCounts } = observe([first, second], line)
+
+    expect(stockCounts.get('customer')).toEqual([2, 1])
+    expect(stockCounts.get('welding')).toEqual([1, 0])
+    expect(stockCounts.get('painting')).toEqual([0, 0])
+  })
+})
