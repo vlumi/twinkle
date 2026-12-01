@@ -11,7 +11,7 @@
       "id": "stamping",
       "name": "Stamping",
       "inbound": { "capacity": 240, "initialStock": 90 },
-      "cycleTime": { "kind": "lognormal", "mean": 25, "sd": 2 },
+      "cycleTime": { "kind": "lognormal", "mean": 20, "sd": 2 },
       "changeover": { "kind": "constant", "value": 450 },
       "operators": 1
     },

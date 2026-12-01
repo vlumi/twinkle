@@ -12,7 +12,7 @@ describe('nominal numbers of the sample line', () => {
   })
 
   it('adds the cycle times up to the value-added time', () => {
-    expect(numbers.valueAddedSeconds).toBe(25 + 46 + 42 + 46 + 30)
+    expect(numbers.valueAddedSeconds).toBe(20 + 46 + 42 + 46 + 30)
   })
 
   it("turns stock into waiting time at the customer's pace", () => {
@@ -22,7 +22,7 @@ describe('nominal numbers of the sample line', () => {
 
   it('adds waiting and value-added time up to the lead time', () => {
     const stock = 90 + 30 + 25 + 20 + 10 + 60
-    expect(numbers.leadTimeSeconds).toBe(stock * 60 + 189)
+    expect(numbers.leadTimeSeconds).toBe(stock * 60 + 184)
   })
 
   it('takes availability from the time between failures and the time to repair', () => {
@@ -31,7 +31,7 @@ describe('nominal numbers of the sample line', () => {
   })
 
   it('spreads changeovers over the batch and downtime over the uptime', () => {
-    expect(byId.stamping!.effectiveCycleSeconds).toBeCloseTo(25 + (450 * 0.8) / 30, 1)
+    expect(byId.stamping!.effectiveCycleSeconds).toBeCloseTo(20 + (450 * 0.8) / 30, 1)
     expect(byId.painting!.effectiveCycleSeconds).toBeCloseTo((42 + (240 * 0.8) / 30) / (3600 / 3900), 1)
     expect(byId.packing!.effectiveCycleSeconds).toBe(30)
   })
@@ -47,6 +47,6 @@ describe('a line of one variant', () => {
   it('pays no changeovers', () => {
     const line = sampleLine()
     line.variants = [{ id: 'only', share: 1 }]
-    expect(nominalNumbers(line).processes[0]!.effectiveCycleSeconds).toBe(25)
+    expect(nominalNumbers(line).processes[0]!.effectiveCycleSeconds).toBe(20)
   })
 })
