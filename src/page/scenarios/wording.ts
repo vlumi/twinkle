@@ -1,0 +1,47 @@
+import type { LineModel } from '../../core/model/line.ts'
+import type { Confidence, ConfidenceLevel, Doubt } from '../../core/scenario/confidence.ts'
+import type { RankingMeasure } from '../../core/scenario/rank.ts'
+import { availableChanges, type Change } from '../../core/scenario/scenario.ts'
+import { formatDuration } from '../../core/text/duration.ts'
+import { signedPercent } from '../../core/text/table.ts'
+import { formatValue, targetName } from '../whatif/labels.ts'
+
+export const MEASURE_LABEL: Record<RankingMeasure, string> = {
+  throughput: 'Output per shift',
+  leadTime: 'Lead time',
+  stock: 'Stock',
+}
+
+export function formatMeasure(measure: RankingMeasure, value: number): string {
+  return measure === 'leadTime' ? formatDuration(value) : value.toFixed(1)
+}
+
+export const LEVEL_LABEL: Record<ConfidenceLevel, string> = {
+  supported: 'Supported',
+  stretched: 'Stretched',
+  unsupported: 'Unsupported',
+  unvalidated: 'Unvalidated',
+}
+
+/** A change in words: "Painting: cycle time to 30 s". */
+export function describeChange(change: Change, line: LineModel): string {
+  const unit = availableChanges(line).find((each) => each.target === change.target && each.lever === change.lever)!.unit
+  return `${targetName(line, change.target)}: ${change.lever} to ${formatValue(change.value, unit)}`
+}
+
+export function describeDoubts(confidence: Confidence, line: LineModel): string[] {
+  return confidence.doubts.map((doubt) => describeDoubt(doubt, line))
+}
+
+function describeDoubt(doubt: Doubt, line: LineModel): string {
+  switch (doubt.kind) {
+    case 'not validated':
+      return 'The model was not tried against the floor.'
+    case 'measure off':
+      return `The model did not reproduce the ${doubt.measure} of the line.`
+    case 'place off':
+      return `The model is wrong about ${targetName(line, doubt.where)} (${doubt.measures.join(', ')}).`
+    case 'far from measured':
+      return `Moves the ${doubt.lever} of ${targetName(line, doubt.target)} ${signedPercent(doubt.share)} from what was measured.`
+  }
+}

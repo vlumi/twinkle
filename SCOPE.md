@@ -66,7 +66,7 @@ Calibrate on one run, simulate, compare with another run: the error score, the s
 
 The map in the standard notation with nominal, simulated and measured numbers, the timeline ladder, and what-if with two maps side by side. The page loads a line and a run, and can run the simulator in the browser.
 
-### M7 — Scenarios
+### M7 — Scenarios (done 2026-12-01)
 
 Saved what-if scenarios, ranked on the chosen measure, with the bottleneck shift and the confidence from validation shown next to each. The point where the thing is a tool rather than a demo.
 

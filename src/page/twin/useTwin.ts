@@ -9,8 +9,11 @@ import { fromJsonl } from '../../core/run/jsonl.ts'
 import { measure } from '../../core/run/measure.ts'
 import type { Report } from '../../core/run/report.ts'
 import type { Run } from '../../core/run/run.ts'
-import { applyChanges, type Change } from '../../core/scenario/scenario.ts'
+import { rankScenarios, type Ranking, type RankingMeasure } from '../../core/scenario/rank.ts'
+import { appliesTo, applyChanges, type Change, type Scenario } from '../../core/scenario/scenario.ts'
 import { simulate } from '../../core/sim/simulate.ts'
+import { validate, type Validation } from '../../core/validate/validate.ts'
+import { readScenarios, writeScenarios } from '../scenarios/storage.ts'
 
 export interface SimulationSettings {
   seed: number
@@ -23,6 +26,12 @@ export type FloorSetting =
   | { kind: 'loaded'; fileName: string; run: Run }
   | { kind: 'none' }
 
+/** A line with its simulation: the baseline, or the baseline with changes made. */
+export interface Simulated {
+  line: LineModel
+  simulated: Report
+}
+
 export interface Twin {
   line: LineModel
   simulation: SimulationSettings
@@ -33,50 +42,100 @@ export interface Twin {
   measured: Report | undefined
   /** The sets of numbers for the map: nominal, simulated and, when there is a floor run, measured. */
   columns: MapNumbers[]
-  /** The changes being tried on the line. */
+  /** The line calibrated on further recorded shifts and tried against the measured one; undefined without a recorded shift. */
+  validation: Validation | undefined
+  /** What changes are tried on: the calibrated model when there is one, the nominal line otherwise. */
+  baseline: Simulated
+  /** The changes being tried on the baseline. */
   changes: Change[]
-  /** The line with the changes made, simulated as the line itself is; undefined when nothing is changed. */
-  whatIf: WhatIf | undefined
-  setChanges: (changes: Change[]) => void
+  /** The baseline with the changes made; undefined when nothing is changed. */
+  whatIf: Simulated | undefined
+  /** The saved scenarios that fit this line. */
+  scenarios: Scenario[]
+  rankingMeasure: RankingMeasure
+  /** The saved scenarios tried on the baseline, best first; undefined when none is saved. */
+  ranking: Ranking | undefined
   setSimulation: (settings: SimulationSettings) => void
   setFloor: (setting: FloorSetting) => void
+  setChanges: (changes: Change[]) => void
+  setRankingMeasure: (measure: RankingMeasure) => void
+  /** Saves the changes being tried under a name, replacing a scenario of the same name. */
+  saveScenario: (name: string) => void
+  deleteScenario: (name: string) => void
   loadLine: (fileName: string, text: string) => void
   loadRun: (fileName: string, text: string) => void
 }
 
-export interface WhatIf {
-  line: LineModel
-  simulated: Report
-}
-
 const FIRST_FLOOR: FloorSetting = { kind: 'recorded', seed: 1, effects: ALL_EFFECTS }
+/** The shifts after the measured one that the model is calibrated on. */
+const CALIBRATION_SHIFTS = 5
+const VALIDATION_REPLICATIONS = 20
+const RANKING_REPLICATIONS = 10
 
-/** The state of the page: a line, a simulation of it and a run from the floor, with everything derived from them. */
+/** The state of the page: a line, a simulation of it, runs from the floor and scenarios, with everything derived from them. */
 export function useTwin(): Twin {
   const [line, setLine] = useState(sampleLine)
   const [simulation, setSimulation] = useState<SimulationSettings>({ seed: 1, shifts: 5 })
   const [floor, setFloor] = useState<FloorSetting>(FIRST_FLOOR)
   const [problem, setProblem] = useState<string>()
   const [changes, setChanges] = useState<Change[]>([])
+  const [saved, setSaved] = useState<Scenario[]>(() => readScenarios(line.name))
+  const [rankingMeasure, setRankingMeasure] = useState<RankingMeasure>('throughput')
 
   const simulated = useMemo(() => simulateLine(line, simulation), [line, simulation])
 
-  const whatIf = useMemo(() => {
-    if (changes.length === 0) return undefined
-    const changed = applyChanges(line, changes)
-    return { line: changed, simulated: simulateLine(changed, simulation) }
-  }, [line, simulation, changes])
-
-  const measured = useMemo(() => {
+  const floorRuns = useMemo(() => {
     if (floor.kind === 'none') return undefined
-    const run = floor.kind === 'loaded' ? floor.run : recordShift(line, { seed: floor.seed, effects: floor.effects })
-    return measure(run, line)
+    if (floor.kind === 'loaded') return { measured: floor.run, calibration: [] }
+    const shift = (offset: number) => recordShift(line, { seed: floor.seed + offset, effects: floor.effects })
+    return {
+      measured: shift(0),
+      calibration: Array.from({ length: CALIBRATION_SHIFTS }, (_, index) => shift(index + 1)),
+    }
   }, [line, floor])
+
+  const measured = useMemo(() => floorRuns && measure(floorRuns.measured, line), [line, floorRuns])
+
+  const validation = useMemo(() => {
+    if (!floorRuns || floorRuns.calibration.length === 0) return undefined
+    return validate(line, floorRuns.calibration, floorRuns.measured, { replications: VALIDATION_REPLICATIONS })
+  }, [line, floorRuns])
 
   const columns = useMemo(
     () => [nominalMapNumbers(line), reportMapNumbers(simulated), ...(measured ? [reportMapNumbers(measured)] : [])],
     [line, simulated, measured],
   )
+
+  const baseline = useMemo(() => {
+    const model = validation?.model ?? line
+    return { line: model, simulated: simulateLine(model, simulation) }
+  }, [line, validation, simulation])
+
+  const whatIf = useMemo(() => {
+    if (changes.length === 0) return undefined
+    const changed = applyChanges(baseline.line, changes)
+    return { line: changed, simulated: simulateLine(changed, simulation) }
+  }, [baseline, simulation, changes])
+
+  const scenarios = useMemo(
+    () => saved.filter((scenario) => appliesTo(baseline.line, scenario.changes)),
+    [saved, baseline],
+  )
+
+  const ranking = useMemo(() => {
+    if (scenarios.length === 0) return undefined
+    return rankScenarios(baseline.line, scenarios, {
+      measure: rankingMeasure,
+      seed: simulation.seed,
+      replications: RANKING_REPLICATIONS,
+      durationSeconds: simulation.shifts * line.shiftSeconds,
+    })
+  }, [baseline, scenarios, rankingMeasure, simulation, line])
+
+  const keep = (next: Scenario[]) => {
+    setSaved(next)
+    writeScenarios(line.name, next)
+  }
 
   const loadLine = (fileName: string, text: string) => {
     const result = parseLineModel(parseJson(text))
@@ -87,6 +146,7 @@ export function useTwin(): Twin {
     setProblem(undefined)
     setLine(result.model)
     setChanges([])
+    setSaved(readScenarios(result.model.name))
     setFloor((current) => (current.kind === 'loaded' ? FIRST_FLOOR : current))
   }
 
@@ -110,17 +170,25 @@ export function useTwin(): Twin {
     simulated,
     measured,
     columns,
+    validation,
+    baseline,
     changes,
     whatIf,
+    scenarios,
+    rankingMeasure,
+    ranking,
     setSimulation,
     setFloor,
     setChanges,
+    setRankingMeasure,
+    saveScenario: (name) => keep([...saved.filter((scenario) => scenario.name !== name), { name, changes }]),
+    deleteScenario: (name) => keep(saved.filter((scenario) => scenario.name !== name)),
     loadLine,
     loadRun,
   }
 }
 
-/** The same seed for the line and for its what-if, so that the two differ by the changes and not by the draw. */
+/** The same seed for a line and for its what-if, so that the two differ by the changes and not by the draw. */
 function simulateLine(line: LineModel, settings: SimulationSettings): Report {
   const durationSeconds = settings.shifts * line.shiftSeconds
   return measure(simulate(line, { seed: settings.seed, durationSeconds }), line)

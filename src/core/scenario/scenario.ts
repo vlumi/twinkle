@@ -128,6 +128,16 @@ export function applyChanges(model: LineModel, changes: Change[]): LineModel {
   }, model)
 }
 
+/** Whether the changes can be made on this line: a scenario saved for one line may not fit another. */
+export function appliesTo(model: LineModel, changes: Change[]): boolean {
+  try {
+    applyChanges(model, changes)
+    return true
+  } catch {
+    return false
+  }
+}
+
 function timeOfProcess(
   id: LeverId,
   read: (process: Process) => Distribution | undefined,
