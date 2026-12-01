@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { coefficientOfVariation, mean } from '../model/distribution.ts'
 import { parseLineModel } from '../model/parse.ts'
 import { sampleLine } from '../model/sample.ts'
-import { applyChanges, availableChanges, type Change } from './scenario.ts'
+import { appliesTo, applyChanges, availableChanges, type Change } from './scenario.ts'
 
 const line = sampleLine()
 
@@ -128,5 +128,15 @@ describe('applyChanges', () => {
     ['half a piece', { target: 'line', lever: 'batch size', value: 2.5 }, '2.5 is not a batch size'],
   ])('refuses %s', (_case, change, message) => {
     expect(() => applyChanges(line, [change])).toThrow(message)
+  })
+})
+
+describe('appliesTo', () => {
+  it('accepts changes the line has levers for', () => {
+    expect(appliesTo(line, [{ target: 'painting', lever: 'cycle time', value: 36 }])).toBe(true)
+  })
+
+  it('rejects changes it has none for', () => {
+    expect(appliesTo(line, [{ target: 'plating', lever: 'cycle time', value: 36 }])).toBe(false)
   })
 })
