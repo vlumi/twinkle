@@ -9,6 +9,7 @@ import { fromJsonl } from '../../core/run/jsonl.ts'
 import { measure } from '../../core/run/measure.ts'
 import type { Report } from '../../core/run/report.ts'
 import type { Run } from '../../core/run/run.ts'
+import { applyChanges, type Change } from '../../core/scenario/scenario.ts'
 import { simulate } from '../../core/sim/simulate.ts'
 
 export interface SimulationSettings {
@@ -32,10 +33,20 @@ export interface Twin {
   measured: Report | undefined
   /** The sets of numbers for the map: nominal, simulated and, when there is a floor run, measured. */
   columns: MapNumbers[]
+  /** The changes being tried on the line. */
+  changes: Change[]
+  /** The line with the changes made, simulated as the line itself is; undefined when nothing is changed. */
+  whatIf: WhatIf | undefined
+  setChanges: (changes: Change[]) => void
   setSimulation: (settings: SimulationSettings) => void
   setFloor: (setting: FloorSetting) => void
   loadLine: (fileName: string, text: string) => void
   loadRun: (fileName: string, text: string) => void
+}
+
+export interface WhatIf {
+  line: LineModel
+  simulated: Report
 }
 
 const FIRST_FLOOR: FloorSetting = { kind: 'recorded', seed: 1, effects: ALL_EFFECTS }
@@ -46,11 +57,15 @@ export function useTwin(): Twin {
   const [simulation, setSimulation] = useState<SimulationSettings>({ seed: 1, shifts: 5 })
   const [floor, setFloor] = useState<FloorSetting>(FIRST_FLOOR)
   const [problem, setProblem] = useState<string>()
+  const [changes, setChanges] = useState<Change[]>([])
 
-  const simulated = useMemo(() => {
-    const durationSeconds = simulation.shifts * line.shiftSeconds
-    return measure(simulate(line, { seed: simulation.seed, durationSeconds }), line)
-  }, [line, simulation])
+  const simulated = useMemo(() => simulateLine(line, simulation), [line, simulation])
+
+  const whatIf = useMemo(() => {
+    if (changes.length === 0) return undefined
+    const changed = applyChanges(line, changes)
+    return { line: changed, simulated: simulateLine(changed, simulation) }
+  }, [line, simulation, changes])
 
   const measured = useMemo(() => {
     if (floor.kind === 'none') return undefined
@@ -71,6 +86,7 @@ export function useTwin(): Twin {
     }
     setProblem(undefined)
     setLine(result.model)
+    setChanges([])
     setFloor((current) => (current.kind === 'loaded' ? FIRST_FLOOR : current))
   }
 
@@ -86,7 +102,28 @@ export function useTwin(): Twin {
     }
   }
 
-  return { line, simulation, floor, problem, simulated, measured, columns, setSimulation, setFloor, loadLine, loadRun }
+  return {
+    line,
+    simulation,
+    floor,
+    problem,
+    simulated,
+    measured,
+    columns,
+    changes,
+    whatIf,
+    setSimulation,
+    setFloor,
+    setChanges,
+    loadLine,
+    loadRun,
+  }
+}
+
+/** The same seed for the line and for its what-if, so that the two differ by the changes and not by the draw. */
+function simulateLine(line: LineModel, settings: SimulationSettings): Report {
+  const durationSeconds = settings.shifts * line.shiftSeconds
+  return measure(simulate(line, { seed: settings.seed, durationSeconds }), line)
 }
 
 function parseJson(text: string): unknown {

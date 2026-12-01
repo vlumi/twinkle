@@ -3,6 +3,10 @@ import styles from './Toolbar.module.css'
 
 interface NumberFieldProps {
   label: string
+  /** The accessible name, where the visible label alone does not say what the number is. */
+  name?: string
+  /** Shown after the field. */
+  unit?: string
   value: number
   min: number
   max?: number
@@ -14,7 +18,7 @@ interface NumberFieldProps {
  * A number input that only reports values it can stand behind: finite, whole where it should be, and within
  * its bounds. What is typed on the way there stays in the field without being passed on.
  */
-export function NumberField({ label, value, min, max, step = 1, onChange }: NumberFieldProps) {
+export function NumberField({ label, name, unit, value, min, max, step = 1, onChange }: NumberFieldProps) {
   const [draft, setDraft] = useState(String(value))
   const [reported, setReported] = useState(value)
   if (value !== reported) {
@@ -34,7 +38,8 @@ export function NumberField({ label, value, min, max, step = 1, onChange }: Numb
   return (
     <label className={styles.field}>
       {label}
-      <input type="number" value={draft} min={min} max={max} step={step} onChange={change} />
+      <input type="number" aria-label={name} value={draft} min={min} max={max} step={step} onChange={change} />
+      {unit}
     </label>
   )
 }

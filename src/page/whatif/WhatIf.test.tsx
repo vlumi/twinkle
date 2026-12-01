@@ -1,0 +1,113 @@
+import { render, screen, within } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import sample from '../../../lines/sample.json' with { type: 'json' }
+import App from '../App.tsx'
+
+async function add(change: string) {
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Add a change' }), change)
+}
+
+async function set(field: string, value: string) {
+  const input = screen.getByRole('spinbutton', { name: field })
+  await userEvent.clear(input)
+  await userEvent.type(input, value)
+}
+
+function outcome(measure: string): string[] {
+  const row = within(screen.getByRole('table', { name: 'Outcome of the what-if' })).getByRole('row', {
+    name: new RegExp(`^${measure}`),
+  })
+  return within(row)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent!)
+}
+
+describe('what if', () => {
+  it('offers every lever the line has, with its current value', () => {
+    render(<App />)
+    const options = within(screen.getByRole('combobox', { name: 'Add a change' })).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual(
+      expect.arrayContaining([
+        'Line: batch size (30 pieces)',
+        'Line: demand (480 per shift)',
+        'Painting: cycle time (42 s)',
+        'Painting: time to repair (5 min)',
+        'Finished goods: buffer capacity (200 pieces)',
+      ]),
+    )
+    expect(options.map((option) => option.textContent)).not.toContain('Welding: changeover')
+  })
+
+  it('shows one map until something is changed', () => {
+    render(<App />)
+    expect(screen.getAllByRole('img')).toHaveLength(1)
+  })
+
+  it('starts a change from the current value, which changes nothing yet', async () => {
+    render(<App />)
+    await add('Painting: cycle time (42 s)')
+
+    expect(within(screen.getByRole('list', { name: 'Changes' })).getByText('was 42 s')).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: 'Painting: cycle time, s' })).toHaveValue(42)
+    const [baseline, whatIf] = outcome('Lead time')
+    expect(whatIf).toBe(baseline)
+  })
+
+  it('draws the line and its what-if as two maps', async () => {
+    render(<App />)
+    await add('Painting: cycle time (42 s)')
+
+    expect(screen.getByRole('img', { name: 'Baseline: value stream map of Bracket line' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'What if: value stream map of Bracket line' })).toBeInTheDocument()
+  })
+
+  it('moves the bottleneck when the bottleneck is relieved', async () => {
+    render(<App />)
+    await add('Painting: cycle time (42 s)')
+    await set('Painting: cycle time, s', '30')
+
+    expect(outcome('Bottleneck')).toEqual(['Painting', 'Welding'])
+    const whatIf = within(screen.getByRole('img', { name: 'What if: value stream map of Bracket line' }))
+    expect(within(whatIf.getByLabelText('Welding')).getByText('bottleneck')).toBeInTheDocument()
+    expect(within(whatIf.getByLabelText('Painting')).queryByText('bottleneck')).not.toBeInTheDocument()
+    expect(within(whatIf.getByLabelText('Painting')).getByText('30 s')).toBeInTheDocument()
+  })
+
+  it('draws the what-if map from the changed line', async () => {
+    render(<App />)
+    await add('Line: batch size (30 pieces)')
+    await set('Line: batch size, pieces', '10')
+
+    const whatIf = within(screen.getByRole('img', { name: 'What if: value stream map of Bracket line' }))
+    expect(whatIf.getByText('takt 56.3 s · batches of 10')).toBeInTheDocument()
+  })
+
+  it('does not offer a lever that is already being changed', async () => {
+    render(<App />)
+    await add('Painting: cycle time (42 s)')
+
+    const options = within(screen.getByRole('combobox', { name: 'Add a change' })).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).not.toContain('Painting: cycle time (42 s)')
+  })
+
+  it('goes back to one map when the last change is removed', async () => {
+    render(<App />)
+    await add('Painting: cycle time (42 s)')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Painting: cycle time' }))
+
+    expect(screen.getAllByRole('img')).toHaveLength(1)
+    expect(screen.queryByRole('table', { name: 'Outcome of the what-if' })).not.toBeInTheDocument()
+  })
+
+  it('drops the changes when another line is loaded', async () => {
+    render(<App />)
+    await add('Painting: cycle time (42 s)')
+    const file = new File([JSON.stringify({ ...sample, name: 'Other line' })], 'other.json')
+
+    await userEvent.upload(screen.getByLabelText('Load a line…'), file)
+
+    expect(await screen.findByRole('img', { name: 'Value stream map of Other line' })).toBeInTheDocument()
+    expect(screen.getAllByRole('img')).toHaveLength(1)
+  })
+})

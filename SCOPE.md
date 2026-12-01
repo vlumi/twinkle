@@ -62,7 +62,7 @@ Cycle time distributions, availability and changeover estimated from a run, the 
 
 Calibrate on one run, simulate, compare with another run: the error score, the sensitivity analysis, and the report that says where the model holds. `npm run validate -- lines/sample.json runs/<a> runs/<b>`. Tests: a model calibrated with the unmodelled effect off validates; with it on, the report names the process where the error lives.
 
-### M6 — The view
+### M6 — The view (done 2026-12-01)
 
 The map in the standard notation with nominal, simulated and measured numbers, the timeline ladder, and what-if with two maps side by side. The page loads a line and a run, and can run the simulator in the browser.
 
