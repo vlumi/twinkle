@@ -8,7 +8,7 @@ describe('nominal numbers of the sample line', () => {
   const byId = Object.fromEntries(numbers.processes.map((process) => [process.id, process]))
 
   it('takes takt from the shift and the demand', () => {
-    expect(taktSeconds(line)).toBe(60)
+    expect(taktSeconds(line)).toBe(56.25)
   })
 
   it('adds the cycle times up to the value-added time', () => {
@@ -16,13 +16,13 @@ describe('nominal numbers of the sample line', () => {
   })
 
   it("turns stock into waiting time at the customer's pace", () => {
-    expect(byId.stamping!.waitingSeconds).toBe(90 * 60)
-    expect(numbers.finishedGoodsWaitingSeconds).toBe(60 * 60)
+    expect(byId.stamping!.waitingSeconds).toBe(90 * 56.25)
+    expect(numbers.finishedGoodsWaitingSeconds).toBe(60 * 56.25)
   })
 
   it('adds waiting and value-added time up to the lead time', () => {
     const stock = 90 + 30 + 25 + 20 + 10 + 60
-    expect(numbers.leadTimeSeconds).toBe(stock * 60 + 184)
+    expect(numbers.leadTimeSeconds).toBe(stock * 56.25 + 184)
   })
 
   it('takes availability from the time between failures and the time to repair', () => {
@@ -38,8 +38,8 @@ describe('nominal numbers of the sample line', () => {
 
   it('names the process with the least spare capacity as the bottleneck', () => {
     expect(numbers.bottleneck).toBe('painting')
-    expect(byId.painting!.utilization).toBeCloseTo(0.874, 2)
-    expect(byId.painting!.capacityPerShift).toBeCloseTo(450 / 0.874, 0)
+    expect(byId.painting!.utilization).toBeCloseTo(0.932, 2)
+    expect(byId.painting!.capacityPerShift).toBeCloseTo(480 / 0.932, 0)
   })
 })
 

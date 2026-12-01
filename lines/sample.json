@@ -4,7 +4,7 @@
   "supplier": {
     "name": "Steel service center",
     "deliveryInterval": { "kind": "constant", "value": 3600 },
-    "deliveryQuantity": 60
+    "deliveryQuantity": 64
   },
   "processes": [
     {
@@ -55,7 +55,7 @@
     }
   ],
   "finishedGoods": { "capacity": 200, "initialStock": 60 },
-  "customer": { "name": "Assembly plant", "demandPerShift": 450 },
+  "customer": { "name": "Assembly plant", "demandPerShift": 480 },
   "variants": [
     { "id": "left", "share": 0.6 },
     { "id": "right", "share": 0.4 }

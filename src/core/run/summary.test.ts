@@ -11,7 +11,7 @@ it('fits a report of the sample line on one screen', () => {
   const lines = summarize(report, line).split('\n')
 
   expect(lines[0]).toBe('Bracket line: simulation, seed 1, 2 shifts (15 h)')
-  expect(lines).toContain('Demand       450 per shift, takt 1 min')
+  expect(lines).toContain('Demand       480 per shift, takt 56.3 s')
   expect(lines.find((each) => each.startsWith('Bottleneck'))).toBe('Bottleneck   Painting')
   expect(
     lines.filter((each) => /^(Stamping|Welding|Painting|Assembly|Inspection and packing|Finished goods) /.test(each)),
