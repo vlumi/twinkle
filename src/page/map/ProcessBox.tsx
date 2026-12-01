@@ -28,9 +28,7 @@ const ROWS: { label: string; title: string; of: (numbers: ProcessNumbers) => str
   { label: 'Load', title: 'Share of time working, changing over or down', of: (numbers) => formatShare(numbers.load) },
 ]
 
-export function dataBoxHeight(): number {
-  return (ROWS.length + 1) * BOX.rowHeight + 6
-}
+const DATA_BOX_HEIGHT = (ROWS.length + 1) * BOX.rowHeight + 6
 
 /** A process box with its data box: one row per figure, one column per source of numbers. */
 export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
@@ -49,7 +47,7 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
         x={left}
         y={top}
         width={width}
-        height={headerHeight + dataBoxHeight()}
+        height={headerHeight + DATA_BOX_HEIGHT}
         rx={3}
       />
       <line className={styles.rule} x1={left} x2={left + width} y1={dataTop} y2={dataTop} />
