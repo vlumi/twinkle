@@ -108,6 +108,7 @@ describe('measure', () => {
       lineOf('a'),
     )
     expect(report.processes[0]!.timeShares).toEqual({ busy: 0, changeover: 0.25, down: 0.05, idle: 0.7 })
+    expect(report.processes[0]!.changeoverSeconds).toBe(25)
   })
 
   it('hands a piece from one process to the buffer of the next, and from the last to finished goods', () => {

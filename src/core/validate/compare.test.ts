@@ -42,6 +42,7 @@ function report(numbers: Numbers = {}): Report {
         inbound: { waitingSeconds: numbers.wait ?? 600, stock: { mean: numbers.stock ?? 10, max: 20, series: [] } },
         completed: 100,
         cycleSeconds: numbers.cycle ?? 30,
+        changeoverSeconds: 0,
         timeShares: { busy: 1 - idle, changeover: 0, down: 0, idle },
       },
     ],
