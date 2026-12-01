@@ -38,4 +38,10 @@ npm run calibrate -- lines/sample.json runs/sample-floor-1.jsonl runs/sample-flo
 
 fits the model to the runs given, prints each parameter next to its nominal value and writes the calibrated model under `runs/`.
 
+```sh
+npm run validate -- lines/sample.json runs/sample-floor-1.jsonl runs/sample-floor-2.jsonl runs/sample-floor-3.jsonl
+```
+
+calibrates on all runs but the last and tries the result against the last, which it has not seen: fifty simulated shifts against the measured one, measure by measure. It says whether the model holds, at which process the error lives if it does not, which parameters the line hinges on, and what to trust the twin for. Record the floor with `--no-shared-operator` to see it hold.
+
 **The name.** A little twin. The line on the floor is the real one; twinkle is its small, blinking copy.

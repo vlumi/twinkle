@@ -58,9 +58,9 @@ The hidden true line and the event generator, with the noise, the drift and the 
 
 Cycle time distributions, availability and changeover estimated from a run, the calibrated model written next to the nominal one, and the difference reported per process. `npm run calibrate -- lines/sample.json runs/<run>`. Tests: calibration on a run generated from known parameters recovers them within tolerance.
 
-### M5 — Validation
+### M5 — Validation (done 2026-12-01)
 
-Calibrate on one run, simulate, compare with another run: the error score, the sensitivity analysis, and the report that says where the model holds. `npm run validate -- runs/<a> runs/<b>`. Tests: a model calibrated with the unmodelled effect off validates; with it on, the report names the process where the error lives.
+Calibrate on one run, simulate, compare with another run: the error score, the sensitivity analysis, and the report that says where the model holds. `npm run validate -- lines/sample.json runs/<a> runs/<b>`. Tests: a model calibrated with the unmodelled effect off validates; with it on, the report names the process where the error lives.
 
 ### M6 — The view
 
