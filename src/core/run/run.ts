@@ -1,0 +1,34 @@
+/**
+ * What a line tells about itself, whether it is the simulated one or the one on the floor. Items carry an
+ * identity from the moment they enter the line to the moment they are shipped; times are seconds from the
+ * start of the run.
+ */
+export type LineEvent =
+  /** The stock count at the start of a run: an item already waiting in front of a process or the customer. */
+  | { at: number; kind: 'counted'; item: number; variant: string; before: string }
+  | { at: number; kind: 'arrived'; item: number; variant: string }
+  | { at: number; kind: 'started'; process: string; item: number }
+  | { at: number; kind: 'finished'; process: string; item: number }
+  | { at: number; kind: 'changeoverStarted'; process: string; variant: string }
+  | { at: number; kind: 'changeoverFinished'; process: string }
+  | { at: number; kind: 'down'; process: string }
+  | { at: number; kind: 'up'; process: string }
+  | { at: number; kind: 'ordered'; order: number; variant: string }
+  | { at: number; kind: 'shipped'; item: number; order: number }
+
+/** Where the stock count places an item that is waiting for the customer rather than for a process. */
+export const CUSTOMER = 'customer'
+
+export type RunSource = 'simulation' | 'floor'
+
+export interface RunOrigin {
+  line: string
+  source: RunSource
+  seed: number
+  durationSeconds: number
+}
+
+export interface Run extends RunOrigin {
+  /** In time order. */
+  events: LineEvent[]
+}
