@@ -1,0 +1,90 @@
+.map {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  fill: var(--text);
+}
+
+.outline {
+  fill: var(--panel);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.rule {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.name {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.muted {
+  fill: var(--muted);
+}
+
+.small {
+  font-size: 11px;
+}
+
+.material {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+
+.materialHead {
+  fill: var(--text);
+}
+
+.information {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+
+.informationHead {
+  fill: var(--muted);
+}
+
+.triangle {
+  fill: var(--panel);
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.ladder {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.bottleneck {
+  stroke: var(--alert);
+  stroke-width: 2.5;
+}
+
+.bottleneckTag {
+  fill: var(--alert);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.nominal {
+  fill: var(--nominal);
+}
+
+.simulated {
+  fill: var(--simulated);
+}
+
+.measured {
+  fill: var(--measured);
+}

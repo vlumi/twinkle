@@ -13,3 +13,10 @@ export function formatDuration(seconds: number): string {
 function trimmed(value: number): string {
   return value.toFixed(1).replace(/\.0$/, '')
 }
+
+/** A duration in one unit, for where there is no room for two: "45.1 s", "7.5 min", "3.4 h". */
+export function formatDurationShort(seconds: number): string {
+  if (seconds < 99.95) return `${trimmed(seconds)} s`
+  if (seconds < 5970) return `${trimmed(seconds / 60)} min`
+  return `${trimmed(seconds / 3600)} h`
+}
