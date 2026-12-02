@@ -44,7 +44,7 @@ export function TwinStatus({ line, validation }: TwinStatusProps) {
         <strong className={validation.holds ? styles.holds : styles.fails}>
           {validation.holds ? 'Holds.' : 'Does not hold.'}
         </strong>{' '}
-        Error score {percent(validation.errorScore, 1)}.
+        Error score {validation.errorScore.toFixed(2)}, where 1 is the edge of what chance allows.
         {validation.errorLivesAt !== null && <> The error lives at {nameOf(validation.errorLivesAt)}.</>}
       </p>
 
@@ -57,7 +57,7 @@ export function TwinStatus({ line, validation }: TwinStatusProps) {
               <td />
               <th scope="col">Measured</th>
               <th scope="col">Predicted</th>
-              <th scope="col">Times what chance allows</th>
+              <th scope="col">Times the tolerance</th>
             </tr>
           </thead>
           <tbody>

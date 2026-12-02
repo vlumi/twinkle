@@ -3,6 +3,7 @@ import { overallMeasures, type OverallMeasures } from '../run/overall.ts'
 import type { Report } from '../run/report.ts'
 import { replicate } from '../sim/replicate.ts'
 import { average, deviation } from '../stats/moments.ts'
+import { studentQuantile } from '../stats/quantiles.ts'
 import { applyChanges, type Scenario } from './scenario.ts'
 
 export type RankingMeasure = keyof OverallMeasures
@@ -40,8 +41,8 @@ export interface Ranking {
   scenarios: ScenarioOutcome[]
 }
 
-/** Two standard errors of the mean difference: beyond that a difference is not the luck of the draw. */
-const CLEAR_STANDARD_ERRORS = 2
+/** A difference is clear when chance would give one as large less often than this. */
+const CHANCE_OF_A_FLUKE = 0.05
 
 /**
  * Tries each scenario on the baseline with the same seeds as the baseline itself, replication by
@@ -56,13 +57,12 @@ export function rankScenarios(baseline: LineModel, scenarios: Scenario[], option
   const outcomes = scenarios.map((scenario): ScenarioOutcome => {
     const reports = replicate(applyChanges(baseline, scenario.changes), options)
     const differences = reports.map((report, index) => overallMeasures(report)[measure] - baselineValues[index]!)
-    const difference = average(differences)
-    const standardError = deviation(differences) / Math.sqrt(differences.length)
+    const baselineValue = average(baselineValues)
     return {
       scenario,
       ...outcomeOf(reports),
-      change: difference / average(baselineValues),
-      clear: Math.abs(difference) > CLEAR_STANDARD_ERRORS * standardError,
+      change: baselineValue === 0 ? 0 : average(differences) / baselineValue,
+      clear: isClear(differences),
     }
   })
 
@@ -73,6 +73,14 @@ export function rankScenarios(baseline: LineModel, scenarios: Scenario[], option
     baseline: outcomeOf(baselineReports),
     scenarios: outcomes.toSorted((a, b) => direction * (a.measures[measure] - b.measures[measure])),
   }
+}
+
+/** A paired t-test on the differences, replication by replication; one replication can tell nothing. */
+function isClear(differences: number[]): boolean {
+  const count = differences.length
+  if (count < 2) return false
+  const standardError = deviation(differences) / Math.sqrt(count)
+  return Math.abs(average(differences)) > studentQuantile(1 - CHANCE_OF_A_FLUKE / 2, count - 1) * standardError
 }
 
 function outcomeOf(reports: Report[]): Outcome {

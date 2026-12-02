@@ -2,7 +2,8 @@ import type { LineModel } from '../model/line.ts'
 import { taktSeconds } from '../model/nominal.ts'
 import { overallMeasures } from '../run/overall.ts'
 import type { BufferReport, ProcessReport, Report } from '../run/report.ts'
-import { average, deviation } from '../stats/moments.ts'
+import { average, deviation, sum } from '../stats/moments.ts'
+import { studentQuantile } from '../stats/quantiles.ts'
 
 export type Measure = 'throughput' | 'lead time' | 'stock' | 'wait' | 'cycle time' | 'occupied'
 
@@ -14,9 +15,14 @@ export interface Comparison {
   predicted: number
   /** Their standard deviation: how much one shift differs from the next by chance alone. */
   spread: number
-  /** The largest difference that still counts as agreement. */
+  /** The largest difference, on the side the measured value lies, that still counts as agreement. */
   tolerance: number
   holds: boolean
+  /**
+   * Whether the comparison could have told a difference worth telling. Where chance alone moves a measure
+   * by more than a quarter of its prediction, agreement says little, and is not a reason for trust.
+   */
+  sharp: boolean
 }
 
 export interface Comparisons {
@@ -25,27 +31,50 @@ export interface Comparisons {
   finishedGoods: Comparison[]
 }
 
-/**
- * A measured shift is one draw: it may sit this many spreads from the mean of the replications, and as far
- * from it as the furthest replication does, since a shift with one long breakdown is no normal draw.
- */
-const TOLERATED_SPREADS = 3
+/** The chance that a correct model is found off somewhere, over all the comparisons of a validation together. */
+const FALSE_ALARMS = 0.05
 /** Closer than this share of the prediction is agreement, however little the replications vary. */
 const EQUIVALENT_SHARE = 0.02
 /** Two points of a process's time. */
 const OCCUPIED_FLOOR = 0.02
+/** A comparison is sharp when its tolerance is within this share of the prediction. */
+const SHARP_SHARE = 0.25
+const COMPARISONS_PER_PROCESS = 3
+const OTHER_COMPARISONS = 4
 
+/**
+ * The measured run is one more draw from what the replications are draws of, if the model is right. Each
+ * measure may then lie within a prediction interval around their mean: Student's t for the number of
+ * replications, at a level that shares the allowed false alarms among all the comparisons (Bonferroni),
+ * and with the spread taken separately above and below the mean, since a shift with one long breakdown
+ * leans to one side. The interval does not widen as replications are added.
+ */
 export function compare(measured: Report, replications: Report[], model: LineModel): Comparisons {
   const takt = taktSeconds(model)
+  const count = replications.length
+  const comparisons = model.processes.length * COMPARISONS_PER_PROCESS + OTHER_COMPARISONS
+  const spreads =
+    count < 2
+      ? Number.POSITIVE_INFINITY
+      : studentQuantile(1 - FALSE_ALARMS / (2 * comparisons), count - 1) * Math.sqrt(1 + 1 / count)
 
   const comparison = (measure: Measure, of: (report: Report) => number, floor = 0): Comparison => {
     const predictions = replications.map(of)
     const predicted = average(predictions)
-    const spread = deviation(predictions)
-    const furthest = Math.max(...predictions.map((prediction) => Math.abs(prediction - predicted)))
-    const tolerance = Math.max(TOLERATED_SPREADS * spread, furthest, EQUIVALENT_SHARE * Math.abs(predicted), floor)
     const value = of(measured)
-    return { measure, measured: value, predicted, spread, tolerance, holds: Math.abs(value - predicted) <= tolerance }
+    const margin = Math.max(EQUIVALENT_SHARE * Math.abs(predicted), floor, SMALLEST_TOLERANCE)
+    const chance =
+      spreads === Number.POSITIVE_INFINITY ? spreads : spreads * sideDeviation(predictions, predicted, value)
+    const tolerance = Math.max(chance, margin)
+    return {
+      measure,
+      measured: value,
+      predicted,
+      spread: deviation(predictions),
+      tolerance,
+      holds: Math.abs(value - predicted) <= tolerance,
+      sharp: tolerance <= Math.max(SHARP_SHARE * Math.abs(predicted), margin),
+    }
   }
 
   /**
@@ -80,6 +109,19 @@ export function compare(measured: Report, replications: Report[], model: LineMod
 /** How far outside its tolerance a comparison falls: one is the edge, above it the comparison is off. */
 export function excess(comparison: Comparison): number {
   return Math.abs(comparison.measured - comparison.predicted) / comparison.tolerance
+}
+
+/** So that a measure predicted at exactly nothing, with no spread, still has an edge to be outside of. */
+const SMALLEST_TOLERANCE = 1e-9
+
+/**
+ * The standard deviation of the predictions on the side of their mean where the value lies: twice the
+ * squared distances on that side, which for a symmetric sample is the ordinary deviation.
+ */
+function sideDeviation(predictions: number[], center: number, value: number): number {
+  const side = Math.sign(value - center) || 1
+  const squares = predictions.map((prediction) => ((prediction - center) * side > 0 ? (prediction - center) ** 2 : 0))
+  return Math.sqrt((2 * sum(squares)) / (predictions.length - 1))
 }
 
 function occupied(process: ProcessReport): number {

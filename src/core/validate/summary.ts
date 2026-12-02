@@ -40,7 +40,7 @@ function runs(origins: RunOrigin[]): string {
 }
 
 function verdict(validation: Validation, nameOf: Map<string, string>): string {
-  const score = `Error score ${percent(validation.errorScore, 1)}.`
+  const score = `Error score ${validation.errorScore.toFixed(2)}, where 1 is the edge of what chance allows.`
   if (validation.holds) return `Holds. ${score}`
   const where = validation.errorLivesAt === null ? '' : ` The error lives at ${nameOf.get(validation.errorLivesAt)}.`
   return `Does not hold. ${score}${where}`
@@ -54,10 +54,15 @@ function comparisonTable(groups: [string, Comparison[]][]): string[] {
       amount(comparison.measure, comparison.measured),
       amount(comparison.measure, comparison.predicted),
       `± ${amount(comparison.measure, comparison.spread)}`,
-      comparison.holds ? 'holds' : `off, ${excess(comparison).toFixed(1)} times what chance allows`,
+      verdictOf(comparison),
     ]),
   )
   return table([['', '', 'measured', 'predicted', 'spread', ''], ...rows], [2, 3, 4])
+}
+
+function verdictOf(comparison: Comparison): string {
+  if (!comparison.holds) return `off, ${excess(comparison).toFixed(1)} times the tolerance`
+  return comparison.sharp ? 'holds' : 'holds, but chance alone moves it too much to tell'
 }
 
 function amount(measure: Measure, value: number): string {
@@ -101,20 +106,19 @@ function sensitivityTable(validation: Validation, sensitivities: Sensitivity[], 
 }
 
 function trust(groups: [string, Comparison[]][]): string[] {
-  const describe = (holding: boolean): string =>
+  const describe = (chosen: (comparison: Comparison) => boolean): string =>
     groups
-      .map(([name, comparisons]): [string, Comparison[]] => [
-        name,
-        comparisons.filter((each) => each.holds === holding),
-      ])
+      .map(([name, comparisons]): [string, Comparison[]] => [name, comparisons.filter(chosen)])
       .filter(([, comparisons]) => comparisons.length > 0)
       .map(([name, comparisons]) => `${name} (${comparisons.map((each) => each.measure).join(', ')})`)
       .join('; ')
 
-  const trusted = describe(true)
-  const fiction = describe(false)
+  const trusted = describe((each) => each.holds && each.sharp)
+  const untold = describe((each) => each.holds && !each.sharp)
+  const fiction = describe((each) => !each.holds)
   return [
     `Trust it for: ${trusted || 'nothing'}.`,
+    ...(untold ? [`Cannot tell for: ${untold}.`] : []),
     `Fiction for: ${fiction || 'nothing this run could show'}.`,
     'Either way only near the runs it was fitted to: the further a what-if moves from them, the less this says.',
   ]
