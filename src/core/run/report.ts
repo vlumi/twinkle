@@ -35,6 +35,7 @@ export interface TimeShares {
 }
 
 export interface BufferReport {
+  /** The time pieces spent here over the pieces that left: the wait of a piece, those still waiting counted in. */
   waitingSeconds: number
   stock: StockReport
 }

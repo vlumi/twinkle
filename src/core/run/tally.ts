@@ -40,6 +40,11 @@ export class StockLevel {
     return { mean: this.area / durationSeconds, max: this.max, series: this.series }
   }
 
+  /** The time all pieces together have spent in the stock, up to the last change or report. */
+  get pieceSeconds(): number {
+    return this.area
+  }
+
   /** A sample taken at the instant of a change shows the level after it. */
   private advance(to: number): void {
     this.series.push(...this.samplesUpTo(to, false))

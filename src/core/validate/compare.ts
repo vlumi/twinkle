@@ -48,10 +48,12 @@ export function compare(measured: Report, replications: Report[], model: LineMod
     return { measure, measured: value, predicted, spread, tolerance, holds: Math.abs(value - predicted) <= tolerance }
   }
 
-  /** A wait shorter than one takt and a stock of less than one piece are not worth telling apart. */
+  /**
+   * A wait shorter than one takt is not worth telling apart. The stock of a buffer is its wait seen from the
+   * other side, so it is not compared again: one buffer gets one verdict.
+   */
   const buffer = (of: (report: Report) => BufferReport): Comparison[] => [
     comparison('wait', (report) => of(report).waitingSeconds, takt),
-    comparison('stock', (report) => of(report).stock.mean, 1),
   ]
 
   return {

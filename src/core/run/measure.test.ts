@@ -97,6 +97,23 @@ describe('measure, on a run of one process written out by hand', () => {
 })
 
 describe('measure', () => {
+  it('counts the wait of a piece still waiting at the end, where a mean over the pieces that left would miss it', () => {
+    const report = measure(
+      runOf([
+        { at: 0, kind: 'arrived', item: 1, variant: 'v' },
+        { at: 0, kind: 'arrived', item: 2, variant: 'v' },
+        { at: 10, kind: 'started', process: 'a', item: 1 },
+      ]),
+      lineOf('a'),
+    )
+    expect(report.processes[0]!.inbound.waitingSeconds).toBe(10 + 100)
+  })
+
+  it('gives no wait for a buffer that nothing left', () => {
+    const report = measure(runOf([{ at: 0, kind: 'arrived', item: 1, variant: 'v' }]), lineOf('a'))
+    expect(report.processes[0]!.inbound.waitingSeconds).toBe(0)
+  })
+
   it('counts a changeover as its own share, and a breakdown inside it as down', () => {
     const report = measure(
       runOf([
