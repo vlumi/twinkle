@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_EFFECTS, hiddenLine, NO_EFFECTS } from '../floor/hidden.ts'
+import { ALL_EFFECTS, NO_EFFECTS } from '../floor/effects.ts'
+import { hiddenLine } from '../floor/hidden.ts'
 import { recordShift } from '../floor/record.ts'
 import { mean, standardDeviation } from '../model/distribution.ts'
 import type { LineModel } from '../model/line.ts'

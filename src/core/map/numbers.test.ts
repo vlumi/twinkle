@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { recordShift } from '../floor/record.ts'
-import { ALL_EFFECTS } from '../floor/hidden.ts'
+import { ALL_EFFECTS } from '../floor/effects.ts'
 import { sampleLine } from '../model/sample.ts'
 import { measure } from '../run/measure.ts'
 import { simulate } from '../sim/simulate.ts'

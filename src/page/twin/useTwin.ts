@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ALL_EFFECTS, type FloorEffects } from '../../core/floor/hidden.ts'
+import { ALL_EFFECTS, type FloorEffects } from '../../core/floor/effects.ts'
 import { recordShift } from '../../core/floor/record.ts'
 import { nominalMapNumbers, reportMapNumbers, type MapNumbers } from '../../core/map/numbers.ts'
 import { fingerprint } from '../../core/model/fingerprint.ts'

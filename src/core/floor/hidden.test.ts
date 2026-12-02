@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { mean } from '../model/distribution.ts'
 import { parseLineModel } from '../model/parse.ts'
 import { sampleLine } from '../model/sample.ts'
-import { ALL_EFFECTS, hiddenLine, NO_EFFECTS } from './hidden.ts'
+import { ALL_EFFECTS, NO_EFFECTS } from './effects.ts'
+import { hiddenLine } from './hidden.ts'
 
 describe('the hidden line', () => {
   it('is the nominal line when every effect is off', () => {

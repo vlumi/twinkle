@@ -3,7 +3,8 @@ import type { LineModel } from '../model/line.ts'
 import type { Run } from '../run/run.ts'
 import { derivedSeed } from '../sim/random.ts'
 import { simulate } from '../sim/simulate.ts'
-import { hiddenLine, type FloorEffects } from './hidden.ts'
+import { type FloorEffects } from './effects.ts'
+import { hiddenLine } from './hidden.ts'
 
 export interface ShiftOptions {
   seed: number

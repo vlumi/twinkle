@@ -12,8 +12,9 @@
     "floor": "node src/cli/floor.ts",
     "calibrate": "node src/cli/calibrate.ts",
     "validate": "node src/cli/validate.ts",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
     "lint:md": "markdownlint-cli2",
+    "typecheck": "tsc -b",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -42,5 +43,8 @@
   },
   "overrides": {
     "katex": "^0.19.1"
+  },
+  "engines": {
+    "node": ">=26"
   }
 }
