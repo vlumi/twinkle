@@ -6,7 +6,7 @@ export function Sources({ reports }: { reports: Report[] }) {
   return (
     <p className="sources">
       {reports.map((report) => (
-        <span key={report.source}>
+        <span key={`${report.source}/${report.model}`}>
           <span>
             {report.source === 'floor' ? 'Measured' : 'Simulated'}: {report.line}, seed {report.seed},{' '}
             {formatDuration(report.durationSeconds)}.

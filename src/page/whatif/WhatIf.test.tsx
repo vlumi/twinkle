@@ -62,12 +62,18 @@ describe('what if', () => {
     expect(outcome('Bottleneck')).toEqual(['Painting', 'Painting', 'stays'])
   })
 
-  it('draws the line and its what-if as two maps', async () => {
+  it('draws the what-if as one more map, with the numbers before and after the changes in every box', async () => {
     await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')
+    await set('Painting: cycle time, s', '30')
 
-    expect(screen.getByRole('group', { name: 'Baseline: value stream map of Bracket line' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'What if: value stream map of Bracket line' })).toBeInTheDocument()
+    expect(screen.getAllByRole('group', { name: /stream map of/ })).toHaveLength(2)
+    const whatIf = within(screen.getByRole('group', { name: 'What if: value stream map of Bracket line' }))
+    const painting = within(whatIf.getByLabelText('Painting'))
+    for (const text of ['after', '42 s', '30 s']) expect(painting.getByText(text)).toBeInTheDocument()
+    const totals = within(whatIf.getByLabelText('Totals'))
+    for (const text of ['before', 'after']) expect(totals.getByText(text)).toBeInTheDocument()
+    expect(whatIf.getByRole('group', { name: 'Timeline, after' })).toBeInTheDocument()
   })
 
   it('moves the bottleneck when the bottleneck is relieved', async () => {
@@ -79,10 +85,10 @@ describe('what if', () => {
     const whatIf = within(screen.getByRole('group', { name: 'What if: value stream map of Bracket line' }))
     expect(within(whatIf.getByLabelText('Welding')).getByText('bottleneck')).toBeInTheDocument()
     expect(within(whatIf.getByLabelText('Painting')).queryByText('bottleneck')).not.toBeInTheDocument()
-    expect(within(whatIf.getByLabelText('Painting')).getByText('30 s')).toBeInTheDocument()
+    expect(within(whatIf.getByLabelText('Painting')).getByText('bottleneck before')).toBeInTheDocument()
   })
 
-  it('says what the outcome is a mean of, and which single run each map shows', async () => {
+  it('says what the outcome is a mean of, and which single runs the map shows', async () => {
     await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')
 

@@ -1,9 +1,9 @@
-import type { MapNumbers } from '../../core/map/numbers.ts'
 import { mean } from '../../core/model/distribution.ts'
 import type { LineModel } from '../../core/model/line.ts'
 import { taktSeconds } from '../../core/model/nominal.ts'
 import { formatDuration, formatDurationShort } from '../../core/text/duration.ts'
 import { Arrow } from './arrows.tsx'
+import type { MapColumn } from './column.ts'
 import { Inventory } from './Inventory.tsx'
 import { Ladder } from './Ladder.tsx'
 import { BOX, CONTROL, FLOW_Y, HEIGHT, ICON, layoutOf } from './layout.ts'
@@ -14,7 +14,7 @@ import { ProcessBox } from './ProcessBox.tsx'
 interface LineMapProps {
   model: LineModel
   /** One or more sets of numbers to show side by side; the timeline follows the last. */
-  columns: MapNumbers[]
+  columns: MapColumn[]
   /** What tells this map from another on the same page. */
   title?: string
 }
@@ -134,16 +134,13 @@ export function LineMap({ model, columns, title }: LineMapProps) {
               center={layout.slotCenter(index)}
               label={`Stock in front of ${process.name}`}
               capacity={process.inbound.capacity}
-              columns={columns.map((numbers) => ({
-                source: numbers.source,
-                buffer: numbers.processes[index]!.inbound,
-              }))}
+              columns={columns.map(({ kind, numbers }) => ({ kind, buffer: numbers.processes[index]!.inbound }))}
             />
             <ProcessBox
               left={layout.boxLeft(index)}
               process={process}
-              columns={columns.map((numbers) => ({
-                source: numbers.source,
+              columns={columns.map(({ kind, numbers }) => ({
+                kind,
                 numbers: numbers.processes[index]!,
                 isBottleneck: numbers.bottleneck === process.id,
               }))}
@@ -154,7 +151,7 @@ export function LineMap({ model, columns, title }: LineMapProps) {
           center={layout.slotCenter(count)}
           label="Finished goods"
           capacity={model.finishedGoods.capacity}
-          columns={columns.map((numbers) => ({ source: numbers.source, buffer: numbers.finishedGoods }))}
+          columns={columns.map(({ kind, numbers }) => ({ kind, buffer: numbers.finishedGoods }))}
         />
 
         <Ladder layout={layout} columns={columns} />

@@ -1,13 +1,13 @@
-import type { NumbersSource, ProcessNumbers } from '../../core/map/numbers.ts'
+import type { ProcessNumbers } from '../../core/map/numbers.ts'
 import type { Process } from '../../core/model/line.ts'
 import { formatDurationShort } from '../../core/text/duration.ts'
 import { percent } from '../../core/text/table.ts'
-import { SOURCE_SHORT } from './format.ts'
+import { KIND_SHORT, type ColumnKind } from './column.ts'
 import { BOX } from './layout.ts'
 import styles from './LineMap.module.css'
 
 export interface ProcessColumn {
-  source: NumbersSource
+  kind: ColumnKind
   numbers: ProcessNumbers
   isBottleneck: boolean
 }
@@ -31,7 +31,7 @@ const ROWS: { label: string; title: string; of: (numbers: ProcessNumbers, proces
 
 const DATA_BOX_HEIGHT = (ROWS.length + 1) * BOX.rowHeight + 6
 
-/** A process box with its data box: one row per figure, one column per source of numbers. */
+/** A process box with its data box: one row per figure, one column per set of numbers. */
 export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
   const { top, width, headerHeight, rowHeight, labelWidth } = BOX
   const dataTop = top + headerHeight
@@ -40,6 +40,7 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
   const rowBase = (row: number) => dataTop + (row + 1) * rowHeight - 3
   const bottlenecks = columns.filter((column) => column.isBottleneck)
   const isPrimaryBottleneck = columns.at(-1)!.isBottleneck
+  const wasBottleneck = !isPrimaryBottleneck && bottlenecks.every((column) => column.kind === 'before')
 
   return (
     <g role="group" aria-label={process.name}>
@@ -62,22 +63,22 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
       {bottlenecks.length > 0 && (
         <g>
           <text
-            className={styles.bottleneckTag}
+            className={wasBottleneck ? styles.formerBottleneckTag : styles.bottleneckTag}
             x={left + width - 10 - bottlenecks.length * 9}
             y={top + 34}
             textAnchor="end"
           >
-            bottleneck
+            {wasBottleneck ? 'bottleneck before' : 'bottleneck'}
           </text>
           {bottlenecks.map((column, index) => (
             <circle
-              key={column.source}
-              className={styles[column.source]}
+              key={column.kind}
+              className={styles[column.kind]}
               cx={left + width - 12 - (bottlenecks.length - 1 - index) * 9}
               cy={top + 30.5}
               r={3}
             >
-              <title>{column.source}</title>
+              <title>{column.kind}</title>
             </circle>
           ))}
         </g>
@@ -85,13 +86,13 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
 
       {columns.map((column, index) => (
         <text
-          key={column.source}
-          className={`${styles.small} ${styles[column.source]}`}
+          key={column.kind}
+          className={`${styles.small} ${styles[column.kind]}`}
           x={columnRight(index)}
           y={rowBase(0)}
           textAnchor="end"
         >
-          {SOURCE_SHORT[column.source]}
+          {KIND_SHORT[column.kind]}
         </text>
       ))}
       {ROWS.map((row, rowIndex) => (
@@ -101,7 +102,7 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
             {row.label}
           </text>
           {columns.map((column, index) => (
-            <text key={column.source} x={columnRight(index)} y={rowBase(rowIndex + 1)} textAnchor="end">
+            <text key={column.kind} x={columnRight(index)} y={rowBase(rowIndex + 1)} textAnchor="end">
               {row.of(column.numbers, process)}
             </text>
           ))}

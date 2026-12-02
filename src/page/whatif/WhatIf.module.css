@@ -78,20 +78,21 @@
   font-weight: 600;
 }
 
-/* One above the other: process under process is what makes two maps comparable, and half the width is too little to read either. */
-.pair {
-  display: grid;
-  gap: 1.5rem;
-}
-
-.pair figure {
+.map {
   margin: 0;
 }
 
-.pair figcaption {
+.map figcaption {
   margin-bottom: 0.25rem;
   color: var(--muted);
   font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+}
+
+.before {
+  font-weight: 600;
+}
+
+.after {
+  color: var(--simulated);
+  font-weight: 600;
 }

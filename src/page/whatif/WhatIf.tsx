@@ -8,7 +8,7 @@ import { ChangeList } from './ChangeList.tsx'
 import { Outcome } from './Outcome.tsx'
 import styles from './WhatIf.module.css'
 
-/** Changes to try on the line, and the line simulated with and without them, map next to map. */
+/** Changes to try on the line, and the line simulated with and without them, on one map. */
 export function WhatIf({ twin }: { twin: Twin }) {
   const { baseline, changes, whatIf, validation, setChanges, saveScenario } = twin
   const { line, simulated } = baseline
@@ -30,18 +30,21 @@ export function WhatIf({ twin }: { twin: Twin }) {
             calibrated={validation !== undefined}
             prediction={whatIf.trials.prediction}
           />
-          <div className={styles.pair}>
-            <figure>
-              <figcaption>Baseline, one of those runs</figcaption>
-              <LineMap model={line} columns={[reportMapNumbers(simulated)]} title="Baseline" />
-              <Sources reports={[simulated]} />
-            </figure>
-            <figure>
-              <figcaption>What if, the same run with the changes</figcaption>
-              <LineMap model={whatIf.line} columns={[reportMapNumbers(whatIf.simulated)]} title="What if" />
-              <Sources reports={[whatIf.simulated]} />
-            </figure>
-          </div>
+          <figure className={styles.map}>
+            <figcaption>
+              The changed line, with one of those runs <span className={styles.before}>before</span> the changes and the
+              same run <span className={styles.after}>after</span> them
+            </figcaption>
+            <LineMap
+              model={whatIf.line}
+              columns={[
+                { kind: 'before', numbers: reportMapNumbers(simulated) },
+                { kind: 'after', numbers: reportMapNumbers(whatIf.simulated) },
+              ]}
+              title="What if"
+            />
+            <Sources reports={[simulated, whatIf.simulated]} />
+          </figure>
         </>
       )}
     </section>
