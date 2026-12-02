@@ -70,32 +70,35 @@ export function measure(run: Run, model: LineModel, options: MeasureOptions = {}
   }
 }
 
-/** The items waiting in one place: how many over time, and how long each of them waited. */
+/**
+ * The items waiting in one place: how many over time, and how long a piece waits there. The wait is the
+ * time all pieces together spent waiting over the pieces that left, which is Little's law on the run itself.
+ * The mean over the pieces that left would leave out those still waiting at the end, the ones that waited longest.
+ */
 class Waiting {
-  private readonly since = new Map<number, number>()
-  private readonly wait = new Mean()
+  private readonly present = new Set<number>()
   private readonly stock: StockLevel
+  private left = 0
 
   constructor(stockSampleSeconds: number) {
     this.stock = new StockLevel(stockSampleSeconds)
   }
 
   enter(item: number, at: number): void {
-    this.since.set(item, at)
+    this.present.add(item)
     this.stock.change(at, 1)
   }
 
   /** An item never seen entering was here before the run began: it leaves no wait and no stock behind. */
   leave(item: number, at: number): void {
-    const since = this.since.get(item)
-    if (since === undefined) return
-    this.since.delete(item)
-    this.wait.add(at - since)
+    if (!this.present.delete(item)) return
+    this.left++
     this.stock.change(at, -1)
   }
 
   report(durationSeconds: number): BufferReport {
-    return { waitingSeconds: this.wait.value, stock: this.stock.report(durationSeconds) }
+    const stock = this.stock.report(durationSeconds)
+    return { waitingSeconds: this.left === 0 ? 0 : this.stock.pieceSeconds / this.left, stock }
   }
 }
 
