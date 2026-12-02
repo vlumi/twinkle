@@ -1,4 +1,4 @@
-import { ALL_EFFECTS, type FloorEffects } from '../../core/floor/hidden.ts'
+import type { FloorEffects } from '../../core/floor/hidden.ts'
 import { FileButton, NumberField } from './fields.tsx'
 import styles from './Toolbar.module.css'
 import type { FloorSetting, Twin } from './useTwin.ts'
@@ -11,7 +11,7 @@ const EFFECTS: { key: keyof FloorEffects; label: string }[] = [
 
 /** The line, the simulation and the floor: what the map's three sets of numbers are made from. */
 export function Toolbar({ twin }: { twin: Twin }) {
-  const { line, simulation, floor, setSimulation, setFloor, loadLine, loadRun } = twin
+  const { line, simulation, floor, setSimulation, setFloor, recordShift, loadLine, loadRun } = twin
   return (
     <div className={styles.toolbar}>
       <fieldset className={styles.group}>
@@ -39,16 +39,20 @@ export function Toolbar({ twin }: { twin: Twin }) {
 
       <fieldset className={styles.group}>
         <legend>Floor</legend>
-        <FloorControls floor={floor} setFloor={setFloor} />
+        <FloorControls floor={floor} setFloor={setFloor} recordShift={recordShift} />
         <FileButton label="Load a run…" accept=".jsonl" onLoad={loadRun} />
       </fieldset>
     </div>
   )
 }
 
-function FloorControls({ floor, setFloor }: { floor: FloorSetting; setFloor: (setting: FloorSetting) => void }) {
-  const recordShift = () => setFloor({ kind: 'recorded', seed: 1, effects: ALL_EFFECTS })
+interface FloorControlsProps {
+  floor: FloorSetting
+  setFloor: (setting: FloorSetting) => void
+  recordShift: () => void
+}
 
+function FloorControls({ floor, setFloor, recordShift }: FloorControlsProps) {
   if (floor.kind === 'none') {
     return (
       <>
