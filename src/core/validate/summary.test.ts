@@ -31,7 +31,7 @@ describe('the summary of a validation', () => {
   })
 
   it('lists every comparison, and how far off the failing ones are', () => {
-    expect(lines.filter((each) => / (holds|off, .* times what chance allows)$/.test(each))).toHaveLength(3 + 5 * 4 + 2)
+    expect(lines.filter((each) => / (holds|off, .* times what chance allows)$/.test(each))).toHaveLength(3 + 5 * 3 + 1)
     expect(lines.find((each) => each.startsWith('Stamping'))).toMatch(/wait .* off, \d+\.\d times what chance allows$/)
   })
 
@@ -42,7 +42,7 @@ describe('the summary of a validation', () => {
 
   it('ends with what to trust and what not', () => {
     expect(lines.at(-3)).toMatch(/^Trust it for: Line \(/)
-    expect(lines.at(-2)).toMatch(/^Fiction for: .*Stamping \(wait, stock/)
+    expect(lines.at(-2)).toMatch(/^Fiction for: .*Stamping \(wait/)
   })
 })
 

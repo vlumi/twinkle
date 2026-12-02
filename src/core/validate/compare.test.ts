@@ -100,10 +100,10 @@ describe('compare', () => {
     expect(ofProcess(report({ wait: 70 }), replications, 'wait').holds).toBe(false)
   })
 
-  it('does not tell stocks apart that differ by less than one piece', () => {
+  it('does not tell the stock of the line apart when it differs by less than one piece', () => {
     const replications = [report({ stock: 0.2 }), report({ stock: 0.2 })]
-    expect(ofProcess(report({ stock: 1.1 }), replications, 'stock').holds).toBe(true)
-    expect(ofProcess(report({ stock: 1.3 }), replications, 'stock').holds).toBe(false)
+    expect(overall(report({ stock: 1.1 }), replications, 'stock').holds).toBe(true)
+    expect(overall(report({ stock: 1.3 }), replications, 'stock').holds).toBe(false)
   })
 
   it('compares how much of its time a process is occupied, within two points', () => {
@@ -118,10 +118,9 @@ describe('compare', () => {
     expect(comparisons.processes).toHaveLength(1)
     expect(comparisons.processes[0]!.comparisons.map((each) => each.measure)).toEqual([
       'wait',
-      'stock',
       'cycle time',
       'occupied',
     ])
-    expect(comparisons.finishedGoods.map((each) => each.measure)).toEqual(['wait', 'stock'])
+    expect(comparisons.finishedGoods.map((each) => each.measure)).toEqual(['wait'])
   })
 })
