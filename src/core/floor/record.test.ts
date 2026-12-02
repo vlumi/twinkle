@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sampleLine } from '../model/sample.ts'
 import type { LineEvent, Run } from '../run/run.ts'
+import { derivedSeed } from '../sim/random.ts'
 import { simulate } from '../sim/simulate.ts'
 import { ALL_EFFECTS, NO_EFFECTS } from './hidden.ts'
 import { recordShift } from './record.ts'
@@ -53,9 +54,18 @@ describe('a shift on the floor', () => {
     expect(recordShift(line, { seed: 2, effects: ALL_EFFECTS }).events).not.toEqual(shift.events)
   })
 
-  it('is the plain simulation of the nominal line when every effect is off', () => {
+  it('is a plain simulation of the nominal line when every effect is off', () => {
     const plain = recordShift(line, { seed: 1, effects: NO_EFFECTS })
-    expect(plain.events).toEqual(simulate(line, { seed: 1, durationSeconds: 27_000 }).events)
+    const simulated = simulate(line, { seed: derivedSeed(1, 'floor'), durationSeconds: 27_000 })
+    expect(plain.events).toEqual(simulated.events)
+  })
+
+  it('shares no luck with a simulation of the same seed', () => {
+    const plain = recordShift(line, { seed: 1, effects: NO_EFFECTS })
+    const breakdowns = (events: LineEvent[]) => events.filter((event) => event.kind === 'down').map((event) => event.at)
+    expect(breakdowns(plain.events)).not.toEqual(
+      breakdowns(simulate(line, { seed: 1, durationSeconds: 27_000 }).events),
+    )
   })
 
   it.each(ids)('finishes every piece %s starts, one at a time', (id) => {

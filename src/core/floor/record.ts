@@ -1,5 +1,6 @@
 import type { LineModel } from '../model/line.ts'
 import type { Run } from '../run/run.ts'
+import { derivedSeed } from '../sim/random.ts'
 import { simulate } from '../sim/simulate.ts'
 import { hiddenLine, type FloorEffects } from './hidden.ts'
 
@@ -10,17 +11,18 @@ export interface ShiftOptions {
 
 /**
  * One shift on the floor, as the events a real line would report. Every shift starts from the stock count
- * of the hidden line; the seed sets what happens during it.
+ * of the hidden line; the seed sets what happens during it. The floor draws from a domain of its own: no
+ * seed given to the simulator reproduces the luck of a shift, whatever number the two happen to share.
  */
 export function recordShift(nominal: LineModel, options: ShiftOptions): Run {
   const hidden = hiddenLine(nominal, options.effects)
   const run = simulate(hidden.line, {
-    seed: options.seed,
+    seed: derivedSeed(options.seed, 'floor'),
     durationSeconds: nominal.shiftSeconds,
     disturbances: {
       cycleFactor: (process, at) => 1 + hidden.drift[process]! * (at / nominal.shiftSeconds),
       sharedOperators: hidden.sharedOperator ? [hidden.sharedOperator] : [],
     },
   })
-  return { ...run, line: nominal.name, source: 'floor' }
+  return { ...run, line: nominal.name, source: 'floor', seed: options.seed }
 }
