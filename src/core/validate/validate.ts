@@ -1,6 +1,7 @@
 import { calibrate, type Difference } from '../calibrate/calibrate.ts'
 import { observe } from '../calibrate/observe.ts'
-import type { LineModel } from '../model/line.ts'
+import { InputError } from '../input-error.ts'
+import type { Buffer, LineModel } from '../model/line.ts'
 import { CUSTOMER } from '../model/places.ts'
 import { measure } from '../run/measure.ts'
 import type { Run, RunOrigin } from '../run/run.ts'
@@ -40,6 +41,9 @@ export function validate(
 ): Validation {
   const seed = options.seed ?? 1
   const replications = options.replications ?? 50
+  if (calibrationRuns.some((run) => isSameRun(run, against))) {
+    throw new InputError('the run to try the model against is one of the runs it is calibrated on')
+  }
 
   const calibration = calibrate(nominal, calibrationRuns)
   const model = startingFrom(calibration.model, against)
@@ -65,15 +69,26 @@ export function validate(
  */
 function startingFrom(model: LineModel, run: Run): LineModel {
   const { stockCounts } = observe([run], model)
-  const countedBefore = (place: string): number => stockCounts.get(place)![0]!
+  const startingWith = (buffer: Buffer, place: string): Buffer => {
+    const [counted] = stockCounts.get(place)!
+    return counted === undefined ? buffer : { ...buffer, initialStock: Math.min(counted, buffer.capacity ?? counted) }
+  }
   return {
     ...model,
-    processes: model.processes.map((process) => ({
-      ...process,
-      inbound: { ...process.inbound, initialStock: countedBefore(process.id) },
-    })),
-    finishedGoods: { ...model.finishedGoods, initialStock: countedBefore(CUSTOMER) },
+    processes: model.processes.map((process) => ({ ...process, inbound: startingWith(process.inbound, process.id) })),
+    finishedGoods: startingWith(model.finishedGoods, CUSTOMER),
   }
+}
+
+/** Runs of one origin with the same events to the last are one run, however many times it was read. */
+function isSameRun(a: Run, b: Run): boolean {
+  return (
+    a.source === b.source &&
+    a.seed === b.seed &&
+    a.durationSeconds === b.durationSeconds &&
+    a.events.length === b.events.length &&
+    JSON.stringify(a.events.at(-1)) === JSON.stringify(b.events.at(-1))
+  )
 }
 
 function originOf(run: Run): RunOrigin {

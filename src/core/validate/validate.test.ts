@@ -65,6 +65,30 @@ describe('validate, with an operator shared behind the back of the model', () =>
 })
 
 describe('validate', () => {
+  it('refuses to try the model against a run it is calibrated on', () => {
+    const [a, b] = shifts([1, 2], ALL_EFFECTS)
+    const sameAsA = recordShift(line, { seed: 1, effects: ALL_EFFECTS })
+    expect(() => validate(line, [a!, b!], sameAsA)).toThrow('one of the runs it is calibrated on')
+  })
+
+  it('starts the prediction from the stock counted in the unseen run, not from the stock it was calibrated with', () => {
+    const [a] = shifts([1], ALL_EFFECTS)
+    const unseen = recordShift(line, { seed: 2, effects: ALL_EFFECTS })
+    const fewer = {
+      ...unseen,
+      events: unseen.events.filter((event) => event.kind !== 'counted' || event.item % 2 === 0),
+    }
+
+    const counted = (place: string) =>
+      fewer.events.filter((event) => event.kind === 'counted' && event.before === place).length
+    const validation = validate(line, [a!], fewer, { replications: 2 })
+
+    expect(validation.model.processes.map((process) => process.inbound.initialStock)).toEqual(
+      line.processes.map((process) => counted(process.id)),
+    )
+    expect(validation.model.finishedGoods.initialStock).toBe(counted('customer'))
+  })
+
   it('gives the same validation for the same runs and seed', () => {
     const [a, b] = shifts([1, 2], ALL_EFFECTS)
     const options = { replications: 5, seed: 9 }

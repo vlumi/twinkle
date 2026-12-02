@@ -1,3 +1,4 @@
+import { InputError } from '../input-error.ts'
 import type { LineModel } from '../model/line.ts'
 import { CUSTOMER } from '../model/places.ts'
 import type { LineEvent, Run } from '../run/run.ts'
@@ -6,7 +7,7 @@ import { ProcessTime } from '../run/tally.ts'
 /** What runs show of a line, pooled: the raw material of calibration. */
 export interface Observations {
   processes: Map<string, ProcessObservations>
-  /** Per process id, and for the customer: the stock counted at the start of each run. */
+  /** Per process id, and for the customer: the stock counted at the start of each run that has a stock count. */
   stockCounts: Map<string, number[]>
 }
 
@@ -25,14 +26,25 @@ export function observe(runs: Run[], model: LineModel): Observations {
   const observers = new Map(model.processes.map((process) => [process.id, new ProcessObserver()]))
   const stockCounts = new Map(places.map((place) => [place, [] as number[]]))
 
+  const known = <T>(found: T | undefined, id: string): T => {
+    if (found === undefined) throw new InputError(`the run mentions "${id}", which the line does not have`)
+    return found
+  }
+
   for (const run of runs) {
     const counted = new Map(places.map((place) => [place, 0]))
+    let hasCount = false
     for (const event of run.events) {
-      if (event.kind === 'counted') counted.set(event.before, (counted.get(event.before) ?? 0) + 1)
-      if ('process' in event) observers.get(event.process)?.see(event)
+      if (event.kind === 'counted') {
+        counted.set(event.before, known(counted.get(event.before), event.before) + 1)
+        hasCount = true
+      }
+      if ('process' in event) known(observers.get(event.process), event.process).see(event)
     }
     for (const observer of observers.values()) observer.endRun(run.durationSeconds)
-    for (const place of places) stockCounts.get(place)!.push(counted.get(place)!)
+    if (hasCount) {
+      for (const place of places) stockCounts.get(place)!.push(counted.get(place)!)
+    }
   }
 
   return {
@@ -41,10 +53,16 @@ export function observe(runs: Run[], model: LineModel): Observations {
   }
 }
 
+/**
+ * Follows one process through the runs. A cycle, changeover or repair counts when both its ends fall in
+ * the same run: one cut short by the end of a run, or already under way when a run begins, says nothing
+ * of its length.
+ */
 class ProcessObserver {
   readonly observations: ProcessObservations = { cycles: [], changeovers: [], repairs: [], failures: 0, upSeconds: 0 }
   private time = new ProcessTime()
-  private mark = 0
+  private busyAtStart = 0
+  private changingAtStart = 0
   private downSince = 0
 
   see(event: Extract<LineEvent, { process: string }>): void {
@@ -52,19 +70,21 @@ class ProcessObserver {
     switch (event.kind) {
       case 'started':
         this.time.processing = true
-        this.mark = this.time.secondsOf('busy')
+        this.busyAtStart = this.time.secondsOf('busy')
         break
       case 'finished':
+        if (this.time.processing) this.observations.cycles.push(this.time.secondsOf('busy') - this.busyAtStart)
         this.time.processing = false
-        this.observations.cycles.push(this.time.secondsOf('busy') - this.mark)
         break
       case 'changeoverStarted':
         this.time.changing = true
-        this.mark = this.time.secondsOf('changeover')
+        this.changingAtStart = this.time.secondsOf('changeover')
         break
       case 'changeoverFinished':
+        if (this.time.changing) {
+          this.observations.changeovers.push(this.time.secondsOf('changeover') - this.changingAtStart)
+        }
         this.time.changing = false
-        this.observations.changeovers.push(this.time.secondsOf('changeover') - this.mark)
         break
       case 'down':
         this.time.down = true
@@ -72,13 +92,12 @@ class ProcessObserver {
         this.observations.failures++
         break
       case 'up':
+        if (this.time.down) this.observations.repairs.push(event.at - this.downSince)
         this.time.down = false
-        this.observations.repairs.push(event.at - this.downSince)
         break
     }
   }
 
-  /** Whatever is under way at the end of a run is left out: a cycle, changeover or repair cut short says nothing of its length. */
   endRun(durationSeconds: number): void {
     this.time.advance(durationSeconds)
     this.observations.upSeconds += durationSeconds - this.time.secondsOf('down')

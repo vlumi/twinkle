@@ -1,3 +1,4 @@
+import { InputError } from '../input-error.ts'
 import type { LineModel } from '../model/line.ts'
 import type { BufferReport, ProcessReport, Report, TimeShares } from './report.ts'
 import { sum } from '../stats/moments.ts'
@@ -21,7 +22,7 @@ export function measure(run: Run, model: LineModel, options: MeasureOptions = {}
   const stageOf = new Map(stages.map((stage, index) => [stage.id, index]))
   const stage = (process: string): Stage => {
     const index = stageOf.get(process)
-    if (index === undefined) throw new Error(`the run mentions "${process}", which the line does not have`)
+    if (index === undefined) throw new InputError(`the run mentions "${process}", which the line does not have`)
     return stages[index]!
   }
   const waitingBefore = (place: string): Waiting => (place === CUSTOMER ? finishedGoods : stage(place).inbound)

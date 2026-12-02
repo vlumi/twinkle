@@ -39,6 +39,43 @@ describe('a run as JSONL', () => {
     expect(() => fromJsonl(text)).toThrow('line 4')
   })
 
+  it.each([
+    [
+      'an event without what its kind needs',
+      '{"at":3,"kind":"started","item":1}',
+      'line 4: a started event needs "process", a string',
+    ],
+    [
+      'an item that is not a number',
+      '{"at":3,"kind":"started","process":"a","item":"1"}',
+      'line 4: a started event needs "item", a number',
+    ],
+    ['an event without a time', '{"kind":"down","process":"a"}', 'line 4 has no time from the start of the run'],
+    [
+      'a time before the start',
+      '{"at":-1,"kind":"down","process":"a"}',
+      'line 4 has no time from the start of the run',
+    ],
+    ['an event earlier than the one before it', '{"at":1,"kind":"down","process":"a"}', 'line 4 goes back in time'],
+    [
+      'an event after the end of the run',
+      '{"at":101,"kind":"down","process":"a"}',
+      'line 4 is after the end of the run',
+    ],
+  ])('rejects %s', (_case, line, message) => {
+    expect(() => fromJsonl(toJsonl(run) + line + '\n')).toThrow(message)
+  })
+
+  it.each([
+    ['a seed that is not a whole number', { seed: 1.5 }],
+    ['a seed beyond the range of seeds', { seed: 2 ** 32 }],
+    ['a duration that never ends', { durationSeconds: Number.MAX_VALUE * 10 }],
+    ['an unknown source', { source: 'rumor' }],
+  ])('rejects an origin with %s', (_case, change) => {
+    const origin = JSON.stringify({ line: 'Test line', source: 'floor', seed: 7, durationSeconds: 100, ...change })
+    expect(() => fromJsonl(origin.replace('null', '1e999') + '\n')).toThrow('line 1')
+  })
+
   it('names the line that is not JSON', () => {
     const text = toJsonl(run) + 'oops\n'
     expect(() => fromJsonl(text)).toThrow('line 4 is not JSON')
