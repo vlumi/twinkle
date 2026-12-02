@@ -29,8 +29,8 @@ The same rules as [nebulosa](https://github.com/vlumi/nebulosa) and [tourian](ht
 
 - Clean and well-structured, but built iteratively: working first, then dedicated cleanup and review rounds. Don't gold-plate mid-feature; do flag debt worth a cleanup pass.
 - en-US throughout: code, comments, docs, interface. Domain terms keep their usual English names (takt time, lead time, work in process, changeover); the Japanese originals may appear once in the docs where they explain the term.
-- The core is organized by concept (`model`, `sim`, `floor`, `calibrate`, `validate`), not by layer.
-- The page is React with TypeScript and SVG; it reads models and reports, never raw events.
+- The core is organized by concept (`model`, `sim`, `run`, `floor`, `calibrate`, `validate`, `scenario`, `map`), not by layer.
+- The page is React with TypeScript and SVG; it shows models and reports, and hands a run to the core without looking inside it.
 - Toolchain: latest stable Node (`.nvmrc`), npm, Vite, Vitest, oxlint, prettier, markdownlint.
 
 ## Documentation
