@@ -1,10 +1,14 @@
 import type { Distribution } from './distribution.ts'
 
+export const SCHEMA_VERSION = 1
+
 /**
  * One line, one product family: material flows from the supplier through the processes in order and
  * out to the customer. All times are in seconds.
  */
 export interface LineModel {
+  /** The version of this format; a line written for another is not read as if it were this one. */
+  schemaVersion: typeof SCHEMA_VERSION
   name: string
   shiftSeconds: number
   supplier: Supplier

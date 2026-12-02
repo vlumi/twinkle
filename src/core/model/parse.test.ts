@@ -41,6 +41,31 @@ describe('parseLineModel', () => {
     ])
   })
 
+  it('rejects a field it does not know, wherever it is', () => {
+    const line = sampleWith((line) => {
+      Object.assign(line, { notes: 'second shift only' })
+      Object.assign(line.processes[2]!.cycleTime, { unit: 'minutes' })
+      Object.assign(line.finishedGoods, { capactiy: 10 })
+    })
+    expect(issuesOf(line)).toEqual([
+      { path: 'processes[2].cycleTime.unit', message: 'unknown field' },
+      { path: 'finishedGoods.capactiy', message: 'unknown field' },
+      { path: 'notes', message: 'unknown field' },
+    ])
+  })
+
+  it('reads a line that does not say its version as the current one', () => {
+    const line = sampleWith((line) => Reflect.deleteProperty(line, 'schemaVersion'))
+    expect(parseLineModel(line)).toEqual({ ok: true, model: sample })
+  })
+
+  it('rejects a line written for another version of the format', () => {
+    const line = sampleWith((line) => (line.schemaVersion = 2))
+    expect(issuesOf(line)).toEqual([
+      { path: 'schemaVersion', message: 'this is version 2 of the format, and only version 1 is read' },
+    ])
+  })
+
   it('rejects an unknown distribution', () => {
     const line = sampleWith((line) => (line.processes[0]!.cycleTime.kind = 'weibull'))
     expect(issuesOf(line)).toEqual([
