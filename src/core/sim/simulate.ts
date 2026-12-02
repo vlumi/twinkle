@@ -1,6 +1,7 @@
 import type { LineModel } from '../model/line.ts'
 import { batchSequence } from '../model/schedule.ts'
-import { CUSTOMER, type LineEvent, type Run } from '../run/run.ts'
+import { CUSTOMER } from '../model/places.ts'
+import type { LineEvent, Run } from '../run/run.ts'
 import { Clock } from './clock.ts'
 import { PerVariant } from './per-variant.ts'
 import { Random } from './random.ts'

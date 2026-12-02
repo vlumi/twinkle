@@ -1,6 +1,7 @@
 import { mean, standardDeviation, type Distribution } from '../model/distribution.ts'
 import type { Buffer, Failures, LineModel, Process } from '../model/line.ts'
-import { CUSTOMER, type Run } from '../run/run.ts'
+import { CUSTOMER } from '../model/places.ts'
+import type { Run } from '../run/run.ts'
 import { average, deviation } from '../stats/moments.ts'
 import { observe, type ProcessObservations } from './observe.ts'
 

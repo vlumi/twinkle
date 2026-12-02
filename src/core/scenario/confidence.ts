@@ -1,9 +1,9 @@
 import type { LineModel } from '../model/line.ts'
-import { CUSTOMER } from '../run/run.ts'
+import { CUSTOMER, LINE } from '../model/places.ts'
 import type { Comparison, Measure } from '../validate/compare.ts'
 import type { Validation } from '../validate/validate.ts'
 import type { RankingMeasure } from './rank.ts'
-import { availableChanges, LINE, type LeverId, type Scenario } from './scenario.ts'
+import { availableChanges, type LeverId, type Scenario } from './scenario.ts'
 
 /**
  * How far the outcome of a scenario can be believed, given what validation found:

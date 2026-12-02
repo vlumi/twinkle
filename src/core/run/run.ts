@@ -16,9 +16,6 @@ export type LineEvent =
   | { at: number; kind: 'ordered'; order: number; variant: string }
   | { at: number; kind: 'shipped'; item: number; order: number }
 
-/** Where the stock count places an item that is waiting for the customer rather than for a process. */
-export const CUSTOMER = 'customer'
-
 export type RunSource = 'simulation' | 'floor'
 
 export interface RunOrigin {

@@ -1,5 +1,6 @@
 import type { Distribution } from './distribution.ts'
 import type { Buffer, Customer, Failures, LineModel, Process, Schedule, Supplier, Variant } from './line.ts'
+import { RESERVED_IDS } from './places.ts'
 
 export interface Issue {
   path: string
@@ -175,6 +176,15 @@ function checkLine(model: LineModel, issues: Issue[]): void {
     'variants',
     issues,
   )
+
+  model.processes.forEach((process, index) => {
+    if (RESERVED_IDS.includes(process.id)) {
+      issues.push({
+        path: `processes[${index}].id`,
+        message: `"${process.id}" is reserved, a process needs another id`,
+      })
+    }
+  })
 
   model.processes.forEach((process, index) => checkBuffer(process.inbound, `processes[${index}].inbound`, issues))
   checkBuffer(model.finishedGoods, 'finishedGoods', issues)

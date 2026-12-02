@@ -1,9 +1,6 @@
 import { mean, scaled, type Distribution } from '../model/distribution.ts'
 import type { Buffer, LineModel, Process } from '../model/line.ts'
-import { CUSTOMER } from '../run/run.ts'
-
-/** The target of a change that is about the line as a whole and not one of its processes. */
-export const LINE = 'line'
+import { CUSTOMER, LINE } from '../model/places.ts'
 
 export type LeverId =
   | 'cycle time'
