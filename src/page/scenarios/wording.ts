@@ -3,7 +3,7 @@ import type { Confidence, ConfidenceLevel, Doubt } from '../../core/scenario/con
 import type { RankingMeasure } from '../../core/scenario/rank.ts'
 import { availableChanges, type Change } from '../../core/scenario/scenario.ts'
 import { formatDuration } from '../../core/text/duration.ts'
-import { signedPercent } from '../../core/text/table.ts'
+import { formatPieces, signedPercent } from '../../core/text/table.ts'
 import { formatValue, targetName } from '../whatif/labels.ts'
 
 export const MEASURE_LABEL: Record<RankingMeasure, string> = {
@@ -13,7 +13,7 @@ export const MEASURE_LABEL: Record<RankingMeasure, string> = {
 }
 
 export function formatMeasure(measure: RankingMeasure, value: number): string {
-  return measure === 'leadTime' ? formatDuration(value) : value.toFixed(1)
+  return measure === 'leadTime' ? formatDuration(value) : formatPieces(value)
 }
 
 export const LEVEL_LABEL: Record<ConfidenceLevel, string> = {

@@ -21,3 +21,8 @@ export function percent(share: number, digits = 0): string {
 export function signedPercent(share: number, digits = 0): string {
   return `${share > 0 ? '+' : ''}${percent(share, digits)}`
 }
+
+/** A number of pieces: whole when it is whole, to one decimal when it is a mean. */
+export function formatPieces(pieces: number): string {
+  return Number.isInteger(pieces) ? String(pieces) : pieces.toFixed(1)
+}

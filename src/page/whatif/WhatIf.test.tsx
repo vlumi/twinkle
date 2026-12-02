@@ -56,8 +56,10 @@ describe('what if', () => {
 
     expect(within(screen.getByRole('list', { name: 'Changes' })).getByText('was 42 s')).toBeInTheDocument()
     expect(screen.getByRole('spinbutton', { name: 'Painting: cycle time, s' })).toHaveValue(42)
-    const [baseline, whatIf] = outcome('Lead time')
+    const [baseline, whatIf, against] = outcome('Lead time')
     expect(whatIf).toBe(baseline)
+    expect(against).toBe('no clear difference')
+    expect(outcome('Bottleneck')).toEqual(['Painting', 'Painting', 'stays'])
   })
 
   it('draws the line and its what-if as two maps', async () => {
@@ -73,11 +75,21 @@ describe('what if', () => {
     await add('Painting: cycle time (42 s)')
     await set('Painting: cycle time, s', '30')
 
-    expect(outcome('Bottleneck')).toEqual(['Painting', 'Welding'])
+    expect(outcome('Bottleneck')).toEqual(['Painting', 'Welding', 'moved'])
     const whatIf = within(screen.getByRole('img', { name: 'What if: value stream map of Bracket line' }))
     expect(within(whatIf.getByLabelText('Welding')).getByText('bottleneck')).toBeInTheDocument()
     expect(within(whatIf.getByLabelText('Painting')).queryByText('bottleneck')).not.toBeInTheDocument()
     expect(within(whatIf.getByLabelText('Painting')).getByText('30 s')).toBeInTheDocument()
+  })
+
+  it('says what the outcome is a mean of, and which single run each map shows', async () => {
+    await renderOnNominalModel()
+    await add('Painting: cycle time (42 s)')
+
+    expect(
+      screen.getByText(/^Means over 10 simulated runs of 37 h 30 min each, seeds from 1, on the nominal model\./),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('Simulated: Bracket line, seed 1, 37 h 30 min.')).toHaveLength(3)
   })
 
   it('draws the what-if map from the changed line', async () => {

@@ -45,7 +45,8 @@ describe('the twin', () => {
   it('says what it was calibrated on and that it does not hold while an operator is shared', () => {
     render(<App />)
     const twin = within(screen.getByRole('region', { name: 'The twin' }))
-    expect(twin.getByText(/Calibrated on 5 recorded shifts \(seeds 2 to 6\)/)).toBeInTheDocument()
+    expect(twin.getByText(/Calibrated on 5 recorded shifts \(seeds 2, 3, 4, 5, 6\)/)).toBeInTheDocument()
+    expect(twin.getByText(/with 20 simulated shifts, seeds from 1\./)).toBeInTheDocument()
     expect(twin.getByText('Does not hold.')).toBeInTheDocument()
     expect(twin.getByText(/The error lives at Stamping\./)).toBeInTheDocument()
   })
@@ -81,6 +82,15 @@ describe('the twin', () => {
 })
 
 describe('scenarios', () => {
+  it('say what the ranking is a mean of', async () => {
+    render(<App />)
+    await saveScenario('Faster painting', ...PAINTING_CYCLE, '40')
+    await removeChanges()
+    expect(
+      screen.getByText(/^Means over 10 simulated runs of 37 h 30 min each, seeds from 1, on the calibrated model\./),
+    ).toBeInTheDocument()
+  })
+
   it('are none to begin with', () => {
     render(<App />)
     expect(screen.getByText(/^None saved yet\./)).toBeInTheDocument()
@@ -112,12 +122,16 @@ describe('scenarios', () => {
     render(<App />)
     await saveScenario('Slower painting', ...PAINTING_CYCLE, '50')
     await saveScenario('Faster painting', ...PAINTING_CYCLE, '40')
-    const before = ranking().getAllByRole('row')[1]!.textContent
+    expect(rankedNames()).toEqual(['Faster painting', 'Slower painting', 'Baseline'])
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rank on' }), 'Lead time')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Rank on' }), 'Stock')
 
-    expect(ranking().getByRole('columnheader', { name: 'Lead time' })).toBeInTheDocument()
-    expect(ranking().getAllByRole('row')[1]!.textContent).not.toBe(before)
+    expect(ranking().getByRole('columnheader', { name: 'Stock' })).toBeInTheDocument()
+    const stocks = ranking()
+      .getAllByRole('row')
+      .slice(1, 3)
+      .map((row) => Number(within(row).getAllByRole('cell')[0]!.textContent))
+    expect(stocks[0]).toBeLessThanOrEqual(stocks[1]!)
   })
 
   it('say whether the bottleneck stays or moves', async () => {
@@ -130,7 +144,7 @@ describe('scenarios', () => {
     expect(row('Much faster painting').getByText(/^moves to /)).toBeInTheDocument()
   })
 
-  it('do not rank a scenario that makes no clear difference', async () => {
+  it('say so when a scenario makes no clear difference', async () => {
     render(<App />)
     await saveScenario('Barely faster stamping', ...STAMPING_CYCLE, '21.5')
 

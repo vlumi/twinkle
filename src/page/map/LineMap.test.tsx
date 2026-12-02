@@ -81,13 +81,22 @@ describe('the map, with a second set of numbers', () => {
 
   it('takes every number from the sets it is given', () => {
     const doctored = structuredClone(simulated)
-    doctored.processes[2]!.cycleSeconds = 77
-    doctored.processes[2]!.inbound.stock = 12.34
-    doctored.leadTimeSeconds = 7200
-    render(<LineMap model={line} columns={[nominal, doctored]} />)
+    Object.assign(doctored.processes[2]!, { cycleSeconds: 77, changeoverSeconds: 333, uptime: 0.611, load: 0.722 })
+    doctored.processes[2]!.inbound = { stock: 12.34, waitingSeconds: 4440 }
+    doctored.finishedGoods = { stock: 5.55, waitingSeconds: 8880 }
+    Object.assign(doctored, { leadTimeSeconds: 7200, valueAddedSeconds: 99, throughputPerShift: 123.4 })
+    doctored.bottleneck = 'welding'
+    render(<LineMap model={line} columns={[doctored]} />)
 
-    expect(within(screen.getByLabelText('Painting')).getByText('77 s')).toBeInTheDocument()
+    const painting = within(screen.getByLabelText('Painting'))
+    for (const text of ['77 s', '5.5 min', '61 %', '72 %']) expect(painting.getByText(text)).toBeInTheDocument()
+    expect(painting.queryByText('bottleneck')).not.toBeInTheDocument()
+    expect(within(screen.getByLabelText('Welding')).getByText('bottleneck')).toBeInTheDocument()
     expect(within(screen.getByLabelText('Stock in front of Painting')).getByText('12.3')).toBeInTheDocument()
-    expect(within(screen.getByLabelText('Totals')).getByText('2 h')).toBeInTheDocument()
+    expect(within(screen.getByLabelText('Finished goods')).getByText('5.5')).toBeInTheDocument()
+    const timeline = within(screen.getByLabelText('Timeline'))
+    for (const text of ['74 min', '2.5 h', '77 s']) expect(timeline.getByText(text)).toBeInTheDocument()
+    const totals = within(screen.getByLabelText('Totals'))
+    for (const text of ['2 h', '99 s', '123.4']) expect(totals.getByText(text)).toBeInTheDocument()
   })
 })

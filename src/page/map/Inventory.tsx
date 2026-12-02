@@ -1,6 +1,6 @@
 import type { BufferNumbers, NumbersSource } from '../../core/map/numbers.ts'
 import { FLOW_Y } from './layout.ts'
-import { formatPieces } from './format.ts'
+import { formatPieces } from '../../core/text/table.ts'
 import styles from './LineMap.module.css'
 
 interface InventoryProps {

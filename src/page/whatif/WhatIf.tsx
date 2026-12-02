@@ -1,6 +1,8 @@
 import { reportMapNumbers } from '../../core/map/numbers.ts'
 import { LineMap } from '../map/LineMap.tsx'
 import { SaveScenario } from '../scenarios/SaveScenario.tsx'
+import { Prediction } from '../twin/Prediction.tsx'
+import { Sources } from '../twin/Sources.tsx'
 import type { Twin } from '../twin/useTwin.ts'
 import { ChangeList } from './ChangeList.tsx'
 import { Outcome } from './Outcome.tsx'
@@ -22,15 +24,22 @@ export function WhatIf({ twin }: { twin: Twin }) {
       {whatIf && (
         <>
           <SaveScenario onSave={saveScenario} />
-          <Outcome line={line} baseline={simulated} whatIf={whatIf.simulated} />
+          <Outcome line={line} trials={whatIf.trials} />
+          <Prediction
+            model={whatIf.trials.model}
+            calibrated={validation !== undefined}
+            prediction={whatIf.trials.prediction}
+          />
           <div className={styles.pair}>
             <figure>
-              <figcaption>Baseline</figcaption>
+              <figcaption>Baseline, one of those runs</figcaption>
               <LineMap model={line} columns={[reportMapNumbers(simulated)]} title="Baseline" />
+              <Sources reports={[simulated]} />
             </figure>
             <figure>
-              <figcaption>What if</figcaption>
+              <figcaption>What if, the same run with the changes</figcaption>
               <LineMap model={whatIf.line} columns={[reportMapNumbers(whatIf.simulated)]} title="What if" />
+              <Sources reports={[whatIf.simulated]} />
             </figure>
           </div>
         </>

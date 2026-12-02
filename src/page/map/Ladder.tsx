@@ -1,6 +1,6 @@
 import type { MapNumbers } from '../../core/map/numbers.ts'
 import { formatDurationShort } from '../../core/text/duration.ts'
-import { formatPieces, SOURCE_LABEL } from './format.ts'
+import { formatPieces } from '../../core/text/table.ts'
 import { BOX, LADDER, TOTALS, type Layout } from './layout.ts'
 import styles from './LineMap.module.css'
 
@@ -48,7 +48,7 @@ export function Ladder({ layout, columns }: LadderProps) {
 const TOTAL_COLUMNS: { label: string; title: string; of: (numbers: MapNumbers) => string }[] = [
   { label: 'L/T', title: 'Lead time', of: (numbers) => formatDurationShort(numbers.leadTimeSeconds) },
   { label: 'VA', title: 'Value-added time', of: (numbers) => formatDurationShort(numbers.valueAddedSeconds) },
-  { label: 'Out', title: 'Pieces per shift', of: (numbers) => formatPieces(Math.round(numbers.throughputPerShift)) },
+  { label: 'Out', title: 'Pieces per shift', of: (numbers) => formatPieces(numbers.throughputPerShift) },
 ]
 
 function Totals({ left, columns }: { left: number; columns: MapNumbers[] }) {
@@ -77,7 +77,7 @@ function Totals({ left, columns }: { left: number; columns: MapNumbers[] }) {
       {columns.map((numbers, row) => (
         <g key={numbers.source}>
           <text className={styles[numbers.source]} x={left + 10} y={rowBase(row + 1)}>
-            {SOURCE_LABEL[numbers.source]}
+            {numbers.source}
           </text>
           {TOTAL_COLUMNS.map((column, index) => (
             <text key={column.label} x={columnRight(index)} y={rowBase(row + 1)} textAnchor="end">
