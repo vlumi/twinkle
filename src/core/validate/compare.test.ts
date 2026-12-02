@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LineModel } from '../model/line.ts'
 import type { Report } from '../run/report.ts'
+import { studentQuantile } from '../stats/quantiles.ts'
 import { compare, excess } from './compare.ts'
 
 /** One process, takt 60 s. */
@@ -61,31 +62,82 @@ function ofProcess(measured: Report, replications: Report[], measure: string) {
   return compare(measured, replications, line).processes[0]!.comparisons.find((each) => each.measure === measure)!
 }
 
+/** What the rule allows for seven comparisons (one process) and this many replications, in side deviations. */
+function allowedSpreads(replications: number): number {
+  return studentQuantile(1 - 0.05 / (2 * 7), replications - 1) * Math.sqrt(1 + 1 / replications)
+}
+
+const spreadOut = [960, 980, 990, 1000, 1000, 1010, 1020, 1040]
+
 describe('compare', () => {
   it('sets the measured value against the mean and the spread of the replications', () => {
-    const replications = [900, 1000, 1100].map((leadTime) => report({ leadTime }))
-    expect(overall(report({ leadTime: 1250 }), replications, 'lead time')).toEqual({
+    const replications = spreadOut.map((leadTime) => report({ leadTime }))
+    const comparison = overall(report({ leadTime: 1050 }), replications, 'lead time')
+
+    expect(comparison).toMatchObject({
       measure: 'lead time',
-      measured: 1250,
+      measured: 1050,
       predicted: 1000,
-      spread: 100,
-      tolerance: 300,
       holds: true,
+      sharp: true,
     })
+    expect(comparison.spread).toBeCloseTo(Math.sqrt(4200 / 7))
+    expect(comparison.tolerance).toBeCloseTo(allowedSpreads(8) * Math.sqrt(4200 / 7))
   })
 
-  it('finds a value beyond three spreads off', () => {
-    const replications = [900, 1000, 1100].map((leadTime) => report({ leadTime }))
-    const comparison = overall(report({ leadTime: 1301 }), replications, 'lead time')
-    expect(comparison.holds).toBe(false)
-    expect(excess(comparison)).toBeCloseTo(301 / 300)
+  it('finds a value beyond the interval off, and says by how much', () => {
+    const replications = spreadOut.map((leadTime) => report({ leadTime }))
+    const edge = allowedSpreads(8) * Math.sqrt(4200 / 7)
+
+    expect(overall(report({ leadTime: 1000 + edge - 1 }), replications, 'lead time').holds).toBe(true)
+    const beyond = overall(report({ leadTime: 1000 + 2 * edge }), replications, 'lead time')
+    expect(beyond.holds).toBe(false)
+    expect(excess(beyond)).toBeCloseTo(2)
   })
 
-  it('lets a value pass that is no further out than the furthest replication', () => {
-    const replications = [...Array(20).fill(100), 80].map((throughput) => report({ throughput }))
-    const comparison = overall(report({ throughput: 82 }), replications, 'throughput')
-    expect(comparison.tolerance).toBeCloseTo(100 - 80 - 20 / 21)
+  it('takes the spread on the side of the mean where the value lies', () => {
+    const leaningLow = [...Array(20).fill(100), 60].map((throughput) => report({ throughput }))
+    const mean = (20 * 100 + 60) / 21
+
+    const below = overall(report({ throughput: mean - 15 }), leaningLow, 'throughput')
+    const above = overall(report({ throughput: mean + 15 }), leaningLow, 'throughput')
+
+    expect(below.holds).toBe(true)
+    expect(above.holds).toBe(false)
+    expect(below.tolerance).toBeGreaterThan(above.tolerance * 3)
+  })
+
+  it('does not widen the interval as replications are added', () => {
+    const tolerance = (copies: number) =>
+      overall(
+        report(),
+        Array.from({ length: copies }, () => spreadOut)
+          .flat()
+          .map((leadTime) => report({ leadTime })),
+        'lead time',
+      ).tolerance
+
+    expect(tolerance(10)).toBeLessThan(tolerance(1))
+    expect(tolerance(40)).toBeLessThan(tolerance(10))
+  })
+
+  it('cannot tell anything from a single replication, and says so', () => {
+    const comparison = overall(report({ leadTime: 5000 }), [report()], 'lead time')
+    expect(comparison).toMatchObject({ holds: true, sharp: false, tolerance: Number.POSITIVE_INFINITY })
+  })
+
+  it('is not sharp when chance alone moves the measure by more than a quarter of the prediction', () => {
+    const wide = [600, 800, 1000, 1200, 1400].map((leadTime) => report({ leadTime }))
+    const narrow = [990, 995, 1000, 1005, 1010].map((leadTime) => report({ leadTime }))
+    expect(overall(report(), wide, 'lead time').sharp).toBe(false)
+    expect(overall(report(), narrow, 'lead time').sharp).toBe(true)
+  })
+
+  it('finds nothing against nothing in agreement', () => {
+    const idle = () => report({ cycle: 0 })
+    const comparison = ofProcess(idle(), [idle(), idle()], 'cycle time')
     expect(comparison.holds).toBe(true)
+    expect(excess(comparison)).toBe(0)
   })
 
   it('takes two percent of the prediction as agreement when the replications do not vary', () => {

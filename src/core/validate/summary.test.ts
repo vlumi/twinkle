@@ -27,12 +27,18 @@ describe('the summary of a validation', () => {
   })
 
   it('gives the verdict and names where the error lives', () => {
-    expect(lines[3]).toMatch(/^Does not hold\. Error score \d+\.\d %\. The error lives at Stamping\.$/)
+    expect(lines[3]).toMatch(
+      /^Does not hold\. Error score \d+\.\d\d, where 1 is the edge of what chance allows\. The error lives at Stamping\.$/,
+    )
   })
 
   it('lists every comparison, and how far off the failing ones are', () => {
-    expect(lines.filter((each) => / (holds|off, .* times what chance allows)$/.test(each))).toHaveLength(3 + 5 * 3 + 1)
-    expect(lines.find((each) => each.startsWith('Stamping'))).toMatch(/wait .* off, \d+\.\d times what chance allows$/)
+    expect(
+      lines.filter((each) =>
+        / (holds|holds, but chance alone moves it too much to tell|off, .* times the tolerance)$/.test(each),
+      ),
+    ).toHaveLength(3 + 5 * 3 + 1)
+    expect(lines.find((each) => each.startsWith('Stamping'))).toMatch(/wait .* off, \d+\.\d times the tolerance$/)
   })
 
   it('lists what the line hinges on, with what each parameter is known from', () => {
@@ -41,8 +47,9 @@ describe('the summary of a validation', () => {
   })
 
   it('ends with what to trust and what not', () => {
-    expect(lines.at(-3)).toMatch(/^Trust it for: Line \(/)
-    expect(lines.at(-2)).toMatch(/^Fiction for: .*Stamping \(wait/)
+    expect(lines.find((each) => each.startsWith('Trust it for: '))).toMatch(/Line \(/)
+    expect(lines.find((each) => each.startsWith('Fiction for: '))).toMatch(/Stamping \(wait/)
+    expect(lines.at(-1)).toMatch(/^Either way only near the runs it was fitted to/)
   })
 })
 

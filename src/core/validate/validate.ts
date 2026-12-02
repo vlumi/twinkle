@@ -25,7 +25,10 @@ export interface Validation extends Comparisons {
   model: LineModel
   /** What the calibration changed, and on how many observations. */
   differences: Difference[]
-  /** The mean relative error of the overall measures. */
+  /**
+   * How far the measures are from the predictions, each as a share of its tolerance, as a root mean
+   * square over all of them: well under one for a model that fits, one when they sit on the edge on average.
+   */
   errorScore: number
   /** Whether every measure agrees with the run: of the line, of each process and of the finished goods. */
   holds: boolean
@@ -57,7 +60,7 @@ export function validate(
     model,
     differences: calibration.differences,
     ...comparisons,
-    errorScore: average(comparisons.overall.map(relativeError)),
+    errorScore: Math.sqrt(average(all(comparisons).map((comparison) => excess(comparison) ** 2))),
     holds: all(comparisons).every((comparison) => comparison.holds),
     errorLivesAt: worstProcess(comparisons),
   }
@@ -102,11 +105,6 @@ function all(comparisons: Comparisons): Comparison[] {
     ...comparisons.processes.flatMap((process) => process.comparisons),
     ...comparisons.finishedGoods,
   ]
-}
-
-function relativeError(comparison: Comparison): number {
-  if (comparison.predicted === 0) return comparison.measured === 0 ? 0 : 1
-  return Math.abs(comparison.measured - comparison.predicted) / Math.abs(comparison.predicted)
 }
 
 function worstProcess(comparisons: Comparisons): string | null {
