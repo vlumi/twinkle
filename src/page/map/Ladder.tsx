@@ -25,7 +25,7 @@ export function Ladder({ layout, columns }: LadderProps) {
   const path = `M${layout.slotLeft(0)} ${high} ${steps.join(' ')} H${layout.slotLeft(count) + layout.slotWidth}`
 
   return (
-    <g aria-label="Timeline">
+    <g role="group" aria-label={`Timeline, ${shown.source}`}>
       <path className={styles.ladder} d={path} />
       {shown.processes.map((process, index) => (
         <g key={process.id}>
@@ -59,7 +59,7 @@ function Totals({ left, columns }: { left: number; columns: MapNumbers[] }) {
   const rowBase = (row: number) => top + (row + 1) * rowHeight - 1
 
   return (
-    <g aria-label="Totals">
+    <g role="group" aria-label="Totals">
       <rect
         className={styles.outline}
         x={left}

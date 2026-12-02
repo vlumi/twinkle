@@ -47,7 +47,7 @@ describe('what if', () => {
 
   it('shows one map until something is changed', async () => {
     await renderOnNominalModel()
-    expect(screen.getAllByRole('img')).toHaveLength(1)
+    expect(screen.getAllByRole('group', { name: /stream map of/ })).toHaveLength(1)
   })
 
   it('starts a change from the current value, which changes nothing yet', async () => {
@@ -66,8 +66,8 @@ describe('what if', () => {
     await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')
 
-    expect(screen.getByRole('img', { name: 'Baseline: value stream map of Bracket line' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'What if: value stream map of Bracket line' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Baseline: value stream map of Bracket line' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'What if: value stream map of Bracket line' })).toBeInTheDocument()
   })
 
   it('moves the bottleneck when the bottleneck is relieved', async () => {
@@ -76,7 +76,7 @@ describe('what if', () => {
     await set('Painting: cycle time, s', '30')
 
     expect(outcome('Bottleneck')).toEqual(['Painting', 'Welding', 'moved'])
-    const whatIf = within(screen.getByRole('img', { name: 'What if: value stream map of Bracket line' }))
+    const whatIf = within(screen.getByRole('group', { name: 'What if: value stream map of Bracket line' }))
     expect(within(whatIf.getByLabelText('Welding')).getByText('bottleneck')).toBeInTheDocument()
     expect(within(whatIf.getByLabelText('Painting')).queryByText('bottleneck')).not.toBeInTheDocument()
     expect(within(whatIf.getByLabelText('Painting')).getByText('30 s')).toBeInTheDocument()
@@ -97,7 +97,7 @@ describe('what if', () => {
     await add('Line: batch size (30 pieces)')
     await set('Line: batch size, pieces', '10')
 
-    const whatIf = within(screen.getByRole('img', { name: 'What if: value stream map of Bracket line' }))
+    const whatIf = within(screen.getByRole('group', { name: 'What if: value stream map of Bracket line' }))
     expect(whatIf.getByText('takt 56.3 s · batches of 10')).toBeInTheDocument()
   })
 
@@ -129,7 +129,7 @@ describe('what if', () => {
     await add('Painting: cycle time (42 s)')
     await userEvent.click(screen.getByRole('button', { name: 'Remove Painting: cycle time' }))
 
-    expect(screen.getAllByRole('img')).toHaveLength(1)
+    expect(screen.getAllByRole('group', { name: /stream map of/ })).toHaveLength(1)
     expect(screen.queryByRole('table', { name: 'Outcome of the what-if' })).not.toBeInTheDocument()
   })
 
@@ -140,7 +140,7 @@ describe('what if', () => {
 
     await userEvent.upload(screen.getByLabelText('Load a line…'), file)
 
-    expect(await screen.findByRole('img', { name: 'Value stream map of Other line' })).toBeInTheDocument()
-    expect(screen.getAllByRole('img')).toHaveLength(1)
+    expect(await screen.findByRole('group', { name: 'Value stream map of Other line' })).toBeInTheDocument()
+    expect(screen.getAllByRole('group', { name: /stream map of/ })).toHaveLength(1)
   })
 })

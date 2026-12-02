@@ -65,41 +65,43 @@ export function Scenarios({ twin }: { twin: Twin }) {
             </select>
           </label>
 
-          <table className={styles.ranking}>
-            <caption className="visually-hidden">Scenarios ranked</caption>
-            <thead>
-              <tr>
-                <th scope="col">Scenario</th>
-                <th scope="col">{MEASURE_LABEL[rankingMeasure]}</th>
-                <th scope="col">Against the baseline</th>
-                <th scope="col">Bottleneck</th>
-                <th scope="col">Confidence</th>
-                <td />
-              </tr>
-            </thead>
-            <tbody>
-              {ranking.scenarios.map((outcome) => (
-                <ScenarioRow
-                  key={outcome.scenario.name}
-                  outcome={outcome}
-                  measure={rankingMeasure}
-                  bottleneck={nameOf(outcome.bottleneck)}
-                  line={baseline.line}
-                  confidence={confidenceIn(outcome.scenario, baseline.line, validation, rankingMeasure)}
-                  onEdit={() => setChanges(outcome.scenario.changes)}
-                  onDelete={() => deleteScenario(outcome.scenario.name)}
-                />
-              ))}
-              <tr className={styles.baseline}>
-                <th scope="row">Baseline</th>
-                <td>{formatMeasure(rankingMeasure, ranking.baseline.measures[rankingMeasure])}</td>
-                <td />
-                <td>{nameOf(ranking.baseline.bottleneck)}</td>
-                <td />
-                <td />
-              </tr>
-            </tbody>
-          </table>
+          <div className={styles.scroll}>
+            <table className={styles.ranking}>
+              <caption className="visually-hidden">Scenarios ranked</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Scenario</th>
+                  <th scope="col">{MEASURE_LABEL[rankingMeasure]}</th>
+                  <th scope="col">Against the baseline</th>
+                  <th scope="col">Bottleneck</th>
+                  <th scope="col">Confidence</th>
+                  <td />
+                </tr>
+              </thead>
+              <tbody>
+                {ranking.scenarios.map((outcome) => (
+                  <ScenarioRow
+                    key={outcome.scenario.name}
+                    outcome={outcome}
+                    measure={rankingMeasure}
+                    bottleneck={nameOf(outcome.bottleneck)}
+                    line={baseline.line}
+                    confidence={confidenceIn(outcome.scenario, baseline.line, validation, rankingMeasure)}
+                    onEdit={() => setChanges(outcome.scenario.changes)}
+                    onDelete={() => deleteScenario(outcome.scenario.name)}
+                  />
+                ))}
+                <tr className={styles.baseline}>
+                  <th scope="row">Baseline</th>
+                  <td>{formatMeasure(rankingMeasure, ranking.baseline.measures[rankingMeasure])}</td>
+                  <td />
+                  <td>{nameOf(ranking.baseline.bottleneck)}</td>
+                  <td />
+                  <td />
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <Prediction model={ranking.model} calibrated={validation !== undefined} prediction={ranking.prediction} />
         </>
       )}

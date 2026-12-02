@@ -22,7 +22,7 @@ function paintingLoad(): string[] {
 describe('the page', () => {
   it('opens on the sample line with nominal, simulated and measured numbers', () => {
     render(<App />)
-    expect(screen.getByRole('img', { name: 'Value stream map of Bracket line' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Value stream map of Bracket line' })).toBeInTheDocument()
     expect(totals().getByText('nominal')).toBeInTheDocument()
     expect(totals().getByText('simulated')).toBeInTheDocument()
     expect(totals().getByText('measured')).toBeInTheDocument()
@@ -125,7 +125,7 @@ describe('the page, loading files', () => {
 
     await userEvent.upload(screen.getByLabelText('Load a line…'), file)
 
-    expect(await screen.findByRole('img', { name: 'Value stream map of Other line' })).toBeInTheDocument()
+    expect(await screen.findByRole('group', { name: 'Value stream map of Other line' })).toBeInTheDocument()
   })
 
   it('says what is wrong with a file that is not a line, and keeps the line it had', async () => {
@@ -138,7 +138,7 @@ describe('the page, loading files', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'broken.json is not a valid line. shiftSeconds: expected a positive number',
     )
-    expect(screen.getByRole('img', { name: 'Value stream map of Bracket line' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Value stream map of Bracket line' })).toBeInTheDocument()
   })
 
   it('measures a run loaded from a file', async () => {

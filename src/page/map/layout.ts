@@ -29,11 +29,18 @@ export interface Layout {
   totalsLeft: number
 }
 
+/** Room for an information arrow between production control and the supplier or the customer. */
+const ARROW_ROOM = 40
+
 export function layoutOf(processCount: number): Layout {
   const flowLeft = MARGIN + (ICON.width - SLOT_WIDTH) / 2
   const slotLeft = (index: number) => flowLeft + index * STEP
-  const totalsLeft = slotLeft(processCount) + SLOT_WIDTH + GAP
+  const supplierCenter = slotLeft(0) + SLOT_WIDTH / 2
   const flowRight = slotLeft(processCount) + SLOT_WIDTH
+  // A short line still needs the width of what stands above it: supplier, production control and customer in a row.
+  const customerCenterAtLeast = supplierCenter + ICON.width + CONTROL.width + 2 * ARROW_ROOM
+  const totalsLeft = Math.max(flowRight + GAP, customerCenterAtLeast - TOTALS_WIDTH / 2)
+  const customerCenter = totalsLeft + TOTALS_WIDTH / 2
   return {
     width: totalsLeft + TOTALS_WIDTH + MARGIN,
     slotLeft,
@@ -41,9 +48,9 @@ export function layoutOf(processCount: number): Layout {
     boxLeft: (index) => slotLeft(index) + SLOT_WIDTH,
     boxCenter: (index) => slotLeft(index) + SLOT_WIDTH + BOX_WIDTH / 2,
     slotWidth: SLOT_WIDTH,
-    supplierCenter: slotLeft(0) + SLOT_WIDTH / 2,
-    customerCenter: totalsLeft + TOTALS_WIDTH / 2,
-    controlCenter: (flowLeft + flowRight) / 2,
+    supplierCenter,
+    customerCenter,
+    controlCenter: (supplierCenter + customerCenter) / 2,
     totalsLeft,
   }
 }
