@@ -1,3 +1,4 @@
+import { InputError } from '../input-error.ts'
 import { mean, scaled, type Distribution } from '../model/distribution.ts'
 import type { Buffer, LineModel, Process } from '../model/line.ts'
 import { CUSTOMER, LINE } from '../model/places.ts'
@@ -115,11 +116,11 @@ export function applyChanges(model: LineModel, changes: Change[]): LineModel {
   return changes.reduce((line, change) => {
     const lever = LEVERS.find((each) => each.id === change.lever)
     if (!lever || lever.read(line, change.target) === undefined) {
-      throw new Error(`"${change.target}" has no ${change.lever} to change`)
+      throw new InputError(`"${change.target}" has no ${change.lever} to change`)
     }
     const whole = lever.unit === 'seconds' || Number.isInteger(change.value)
     if (!(change.value > 0) || !whole) {
-      throw new Error(`${change.value} is not a ${change.lever} for "${change.target}"`)
+      throw new InputError(`${change.value} is not a ${change.lever} for "${change.target}"`)
     }
     return lever.write(line, change.target, change.value)
   }, model)
