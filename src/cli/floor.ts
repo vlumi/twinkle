@@ -27,10 +27,20 @@ main(usage, () => {
   const shifts = positiveInteger(values.shifts, 'shifts')
   const effects = { noise: values.noise, drift: values.drift, sharedOperator: values['shared-operator'] }
 
+  const switchedOff = [
+    !effects.noise && 'noise',
+    !effects.drift && 'drift',
+    !effects.sharedOperator && 'shared-operator',
+  ]
+  const without = switchedOff
+    .filter(Boolean)
+    .map((effect) => `-no-${effect}`)
+    .join('')
+
   for (let shift = 0; shift < shifts; shift++) {
     const seed = firstSeed + shift
     const run = recordShift(model, { seed, effects })
-    const file = inRuns(`${stem(path)}-floor-${seed}.jsonl`)
+    const file = inRuns(`${stem(path)}-floor${without}-${seed}.jsonl`)
     writeRun(file, run)
 
     const report = measure(run, model)

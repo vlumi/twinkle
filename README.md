@@ -32,7 +32,7 @@ simulates the line, prints a one-screen summary and writes the events and the re
 npm run floor -- lines/sample.json --shifts 5
 ```
 
-records five shifts on the fake floor, one JSONL run per shift with seeds counting up from `--seed`. The floor runs a hidden line that differs from the model: its parameters are off (`--no-noise`), its cycles slow down over the shift (`--no-drift`), and two of its processes share an operator (`--no-shared-operator`).
+records five shifts on the fake floor, one JSONL run per shift with seeds counting up from `--seed`. The floor runs a hidden line that differs from the model: its parameters are off (`--no-noise`), its cycles slow down over the shift (`--no-drift`), and two of its processes share an operator (`--no-shared-operator`). A run says in its first line which effects were on, and a file recorded with one switched off carries that in its name (`runs/sample-floor-no-shared-operator-1.jsonl`), so the two kinds do not overwrite each other.
 
 ```sh
 npm run calibrate -- lines/sample.json runs/sample-floor-1.jsonl runs/sample-floor-2.jsonl
@@ -44,6 +44,8 @@ fits the model to the runs given, prints each parameter next to its nominal valu
 npm run validate -- lines/sample.json runs/sample-floor-1.jsonl runs/sample-floor-2.jsonl runs/sample-floor-3.jsonl
 ```
 
-calibrates on all runs but the last and tries the result against the last, which it has not seen: fifty simulated shifts against the measured one, measure by measure. It says whether the model holds, at which process the error lives if it does not, which parameters the line hinges on, and what to trust the twin for. Record the floor with `--no-shared-operator` to see it hold.
+calibrates on all runs but the last and tries the result against the last, which it has not seen: fifty simulated shifts against the measured one, measure by measure. It says whether the model holds, at which process the error lives if it does not, which parameters the line hinges on, and what to trust the twin for. `--replications` and `--seed` set how many shifts are simulated for the prediction and from which seed. Record the floor with `--no-shared-operator` to see it hold.
+
+Every run and report carries the fingerprint of the model it belongs to. A run of another line, or of the same line with other numbers, is refused by name.
 
 **The name.** A little twin. The line on the floor is the real one; twinkle is its small, blinking copy.

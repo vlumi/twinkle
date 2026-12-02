@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import sample from '../../lines/sample.json' with { type: 'json' }
 import { ALL_EFFECTS } from '../core/floor/hidden.ts'
 import { recordShift } from '../core/floor/record.ts'
+import { fingerprint } from '../core/model/fingerprint.ts'
 import { sampleLine } from '../core/model/sample.ts'
 import { toJsonl } from '../core/run/jsonl.ts'
 import App from './App.tsx'
@@ -24,6 +25,12 @@ describe('the page', () => {
     expect(totals().getByText('nominal')).toBeInTheDocument()
     expect(totals().getByText('simulated')).toBeInTheDocument()
     expect(totals().getByText('measured')).toBeInTheDocument()
+  })
+
+  it('names the model behind each set of numbers by its fingerprint', () => {
+    render(<App />)
+    const short = fingerprint(sampleLine()).slice(0, 7)
+    expect(screen.getAllByText(`model ${short}`)).toHaveLength(2)
   })
 
   it('says where the simulated and the measured numbers came from', () => {
@@ -130,6 +137,19 @@ describe('the page, loading files', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'other.jsonl cannot be used as a run: it is a run of "Other line", not of "Bracket line".',
+    )
+  })
+
+  it('refuses a run recorded on another version of the line', async () => {
+    render(<App />)
+    const older = sampleLine()
+    older.customer.demandPerShift = 450
+    const file = new File([toJsonl(recordShift(older, { seed: 1, effects: ALL_EFFECTS }))], 'older.jsonl')
+
+    await userEvent.upload(screen.getByLabelText('Load a run…'), file)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'older.jsonl cannot be used as a run: it is a run of another version of "Bracket line".',
     )
   })
 

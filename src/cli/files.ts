@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { InputError } from '../core/input-error.ts'
+import { fingerprint } from '../core/model/fingerprint.ts'
 import type { LineModel } from '../core/model/line.ts'
 import { parseLineModel } from '../core/model/parse.ts'
 import { fromJsonl, toJsonl } from '../core/run/jsonl.ts'
@@ -25,6 +26,11 @@ export function readRun(path: string, model: LineModel): Run {
     throw new UsageError(`${path} is not a run: ${error.message}`)
   }
   if (run.line !== model.name) throw new UsageError(`${path} is a run of "${run.line}", not of "${model.name}"`)
+  if (run.model !== fingerprint(model)) {
+    throw new UsageError(
+      `${path} is a run of another version of "${model.name}" (model ${run.model}, not ${fingerprint(model)})`,
+    )
+  }
   return run
 }
 
