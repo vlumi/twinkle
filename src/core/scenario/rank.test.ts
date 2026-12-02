@@ -71,9 +71,17 @@ describe('rankScenarios', () => {
     expect(ranking.scenarios.find((each) => each.scenario === slowerB)!.clear).toBe(true)
   })
 
-  it('does not call a difference clear that two replications cannot tell from chance', () => {
-    const thin = rankScenarios(line, [biggerBuffer], { ...options, replications: 2, durationSeconds: 2000 })
-    expect(thin.scenarios[0]!.clear).toBe(false)
+  it('calls nothing clear on the strength of one replication, however large the difference', () => {
+    const thin = rankScenarios(line, [muchFasterB, slowerB], { ...options, replications: 1 })
+    expect(thin.scenarios.map((each) => each.clear)).toEqual([false, false])
+    expect(thin.scenarios[0]!.change).toBeGreaterThan(0.1)
+  })
+
+  it('asks more of a difference seen through few replications than through many', () => {
+    const clearAt = (replications: number) =>
+      rankScenarios(line, [biggerBuffer], { ...options, replications, durationSeconds: 5000 }).scenarios[0]!.clear
+    expect(clearAt(2)).toBe(false)
+    expect(clearAt(40)).toBe(true)
   })
 
   it('says where the bottleneck is before and after', () => {

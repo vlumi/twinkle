@@ -7,8 +7,9 @@ import { availableChanges, type LeverId, type Scenario } from './scenario.ts'
 
 /**
  * How far the outcome of a scenario can be believed, given what validation found:
- * supported when nothing speaks against it, stretched when it moves far from what was measured,
- * unsupported when it rests on something the model got wrong, unvalidated when the model was never tried.
+ * supported when nothing speaks against it; stretched when it moves far from what was measured, or the
+ * model is wrong somewhere else on the line; unsupported when it rests on something the model got wrong;
+ * unvalidated when the model was never tried.
  */
 export type ConfidenceLevel = 'supported' | 'stretched' | 'unsupported' | 'unvalidated'
 
@@ -24,6 +25,8 @@ export type Doubt =
   | { kind: 'measure off'; measure: Measure }
   /** The scenario changes a place where the model did not reproduce the floor. */
   | { kind: 'place off'; where: string; measures: Measure[] }
+  /** The model did not reproduce the floor at other places, and on a line what is wrong in one place reaches the next. */
+  | { kind: 'off elsewhere'; places: string[] }
   /** The scenario moves a parameter this share away from the value the model was validated at. */
   | { kind: 'far from measured'; target: string; lever: LeverId; share: number }
 
@@ -63,16 +66,31 @@ export function confidenceIn(
       : []
   })
 
-  const doubts = [...measureOff, ...placesOff, ...far]
-  const level = measureOff.length + placesOff.length > 0 ? 'unsupported' : far.length > 0 ? 'stretched' : 'supported'
+  const changed = placesChangedBy(scenario, baseline)
+  const otherPlacesOff = placesOf(baseline).filter(
+    (where) => !changed.includes(where) && comparisonsAt(validation, where).some((comparison) => !comparison.holds),
+  )
+  const elsewhere: Doubt[] = otherPlacesOff.length > 0 ? [{ kind: 'off elsewhere', places: otherPlacesOff }] : []
+
+  const doubts = [...measureOff, ...placesOff, ...elsewhere, ...far]
+  const level =
+    measureOff.length + placesOff.length > 0
+      ? 'unsupported'
+      : elsewhere.length + far.length > 0
+        ? 'stretched'
+        : 'supported'
   return { level, doubts }
 }
 
 /** A change to the line as a whole reaches every process; any other change, the place it names. */
 function placesChangedBy(scenario: Scenario, baseline: LineModel): string[] {
-  const everywhere = [...baseline.processes.map((process) => process.id), CUSTOMER]
+  const everywhere = placesOf(baseline)
   const targets = new Set(scenario.changes.map((change) => change.target))
   return targets.has(LINE) ? everywhere : everywhere.filter((place) => targets.has(place))
+}
+
+function placesOf(line: LineModel): string[] {
+  return [...line.processes.map((process) => process.id), CUSTOMER]
 }
 
 function comparisonsAt(validation: Validation, where: string): Comparison[] {

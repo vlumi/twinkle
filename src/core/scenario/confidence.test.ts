@@ -10,7 +10,7 @@ import type { Scenario } from './scenario.ts'
 const line = sampleLine()
 
 function comparison(measure: Measure, holds: boolean): Comparison {
-  return { measure, measured: 1, predicted: 1, spread: 0, tolerance: 0, holds }
+  return { measure, measured: 1, predicted: 1, spread: 0, tolerance: 0, holds, sharp: true }
 }
 
 /** A validation of the sample line in which everything holds, except the comparisons named as `place/measure`. */
@@ -80,8 +80,11 @@ describe('confidenceIn', () => {
     })
   })
 
-  it('is not troubled by a process the scenario leaves alone', () => {
-    expect(confidenceIn(fasterPainting, line, validationWith('stamping/wait'), 'throughput').level).toBe('supported')
+  it('is no longer sure when the model is wrong at a process the scenario leaves alone', () => {
+    expect(confidenceIn(fasterPainting, line, validationWith('stamping/wait'), 'throughput')).toEqual({
+      level: 'stretched',
+      doubts: [{ kind: 'off elsewhere', places: ['stamping'] }],
+    })
   })
 
   it('counts a change to the line as a change to every process', () => {
@@ -104,7 +107,7 @@ describe('confidenceIn', () => {
       changes: [{ target: 'customer', lever: 'buffer capacity', value: 180 }],
     }
     expect(confidenceIn(scenario, line, validationWith('customer/stock'), 'stock').level).toBe('unsupported')
-    expect(confidenceIn(scenario, line, validationWith('painting/stock'), 'stock').level).toBe('supported')
+    expect(confidenceIn(scenario, line, validationWith('painting/stock'), 'stock').level).toBe('stretched')
   })
 
   it('lists every doubt, and takes the worst of them for the level', () => {
@@ -126,6 +129,23 @@ describe('confidenceIn, with validations of the floor', () => {
     const effects = { ...ALL_EFFECTS, sharedOperator: false }
     const validation = validate(line, shifts(effects), unseen(effects))
     expect(confidenceIn(fasterStamping, validation.model, validation, 'throughput').level).toBe('supported')
+  })
+
+  it('supports no scenario at all when an operator is shared behind the back of the model', () => {
+    const validation = validate(line, shifts(ALL_EFFECTS), unseen(ALL_EFFECTS))
+    for (const process of line.processes) {
+      const slower: Scenario = {
+        name: `Slower ${process.id}`,
+        changes: [
+          {
+            target: process.id,
+            lever: 'cycle time',
+            value: process.cycleTime.kind === 'constant' ? 1 : process.cycleTime.mean * 1.1,
+          },
+        ],
+      }
+      expect(confidenceIn(slower, validation.model, validation, 'throughput').level).not.toBe('supported')
+    }
   })
 
   it('does not support it when stamping shares its operator behind the back of the model', () => {

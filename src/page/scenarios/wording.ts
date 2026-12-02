@@ -41,6 +41,8 @@ function describeDoubt(doubt: Doubt, line: LineModel): string {
       return `The model did not reproduce the ${doubt.measure} of the line.`
     case 'place off':
       return `The model is wrong about ${targetName(line, doubt.where)} (${doubt.measures.join(', ')}).`
+    case 'off elsewhere':
+      return `The model is wrong elsewhere on the line (${doubt.places.map((place) => targetName(line, place)).join(', ')}), and that may reach here.`
     case 'far from measured':
       return `Moves the ${doubt.lever} of ${targetName(line, doubt.target)} ${signedPercent(doubt.share)} from what was measured.`
   }
