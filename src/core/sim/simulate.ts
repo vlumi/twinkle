@@ -1,5 +1,4 @@
 import type { LineModel } from '../model/line.ts'
-import { taktSeconds } from '../model/nominal.ts'
 import { batchSequence } from '../model/schedule.ts'
 import { CUSTOMER, type LineEvent, type Run } from '../run/run.ts'
 import { Clock } from './clock.ts'
@@ -81,8 +80,8 @@ class LineSimulation {
 
   run(durationSeconds: number): LineEvent[] {
     this.countStock()
-    this.every(taktSeconds(this.model), () => this.release(), 0)
-    this.every(taktSeconds(this.model), () => this.order())
+    this.everyTakt(0, () => this.release())
+    this.everyTakt(1, () => this.order())
     this.scheduleDelivery()
     for (const station of this.stations) this.scheduleBreakdown(station)
     for (const station of this.stations.toReversed()) this.tryStart(station)
@@ -115,10 +114,16 @@ class LineSimulation {
     return { id: ++this.items, variant: this.batch.variant }
   }
 
-  private every(seconds: number, action: () => void, first = seconds): void {
-    this.clock.after(first, () => {
+  /**
+   * On every beat of takt from the one given. Beat k falls at k shifts over the demand, exactly, so the beat
+   * that closes a shift falls on its end and belongs to the next: a shift has one release per piece of
+   * demand, from its first instant, and one order fewer, from its first takt.
+   */
+  private everyTakt(beat: number, action: () => void): void {
+    const time = (beat * this.model.shiftSeconds) / this.model.customer.demandPerShift
+    this.clock.at(time, () => {
       action()
-      this.every(seconds, action)
+      this.everyTakt(beat + 1, action)
     })
   }
 
@@ -149,13 +154,23 @@ class LineSimulation {
     const order: Order = { id: ++this.orders, variant: this.demand.next().value.id }
     this.emit({ kind: 'ordered', order: order.id, variant: order.variant })
 
-    const item = this.finishedGoods.shift(order.variant)
+    const last = this.stations.at(-1)!
+    const item = this.finishedGoods.shift(order.variant) ?? this.takeHeld(last, order.variant)
     if (!item) {
       this.backlog.push(order.variant, order)
       return
     }
     this.emit({ kind: 'shipped', item: item.id, order: order.id })
-    this.tryHandOver(this.stations.at(-1)!)
+    this.tryHandOver(last)
+    this.tryStart(last)
+  }
+
+  /** A finished piece the last process is holding for want of room is as good as stock to an order for its variant. */
+  private takeHeld(last: Station, variant: string): Item | undefined {
+    const held = last.outgoing
+    if (held?.variant !== variant) return undefined
+    last.outgoing = undefined
+    return held
   }
 
   private tryStart(station: Station): void {
@@ -241,17 +256,16 @@ class LineSimulation {
       station.outgoing = undefined
       this.tryStart(downstream)
     } else {
-      if (!hasRoom(this.model.finishedGoods, this.finishedGoods.length)) return
+      const order = this.backlog.shift(item.variant)
+      if (order) {
+        this.emit({ kind: 'shipped', item: item.id, order: order.id })
+      } else {
+        if (!hasRoom(this.model.finishedGoods, this.finishedGoods.length)) return
+        this.finishedGoods.push(item.variant, item)
+      }
       station.outgoing = undefined
-      this.stockFinished(item)
     }
     this.tryStart(station)
-  }
-
-  private stockFinished(item: Item): void {
-    const order = this.backlog.shift(item.variant)
-    if (order) this.emit({ kind: 'shipped', item: item.id, order: order.id })
-    else this.finishedGoods.push(item.variant, item)
   }
 
   private emit(event: DistributiveOmit<LineEvent, 'at'>): void {

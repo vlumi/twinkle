@@ -23,8 +23,14 @@ export class Clock {
 
   after(delay: number, action: () => void): Timer {
     if (!(delay >= 0)) throw new Error(`cannot schedule ${delay} seconds from now`)
+    return this.at(this.time + delay, action)
+  }
+
+  /** For what recurs on a fixed beat: a time worked out from the count of beats does not drift as a sum of delays does. */
+  at(time: number, action: () => void): Timer {
+    if (!(time >= this.time)) throw new Error(`cannot schedule for ${time}, it is ${this.time}`)
     const entry: Entry = {
-      at: this.time + delay,
+      at: time,
       order: this.scheduled++,
       action,
       cancel() {

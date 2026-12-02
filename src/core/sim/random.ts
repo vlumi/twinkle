@@ -24,7 +24,7 @@ export class Random {
   }
 
   stream(name: string): Random {
-    return new Random(mix(this.seed ^ hash(name)))
+    return new Random(derivedSeed(this.seed, name))
   }
 
   sample(distribution: Distribution): number {
@@ -54,6 +54,11 @@ export class Random {
     const radius = Math.sqrt(-2 * Math.log(1 - this.next()))
     return radius * Math.cos(2 * Math.PI * this.next())
   }
+}
+
+/** The seed of a named stream: a seed of its own for something that must share no draw with the seed it came from. */
+export function derivedSeed(seed: number, name: string): number {
+  return mix((seed >>> 0) ^ hash(name))
 }
 
 /** FNV-1a. */

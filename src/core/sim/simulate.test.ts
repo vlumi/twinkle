@@ -152,6 +152,66 @@ describe('simulate', () => {
   })
 })
 
+describe('simulate, the customer', () => {
+  function twoVariants(): LineModel {
+    const line = saturatedLine([process('a', { kind: 'constant', value: 10 })])
+    line.variants = [
+      { id: 'left', share: 0.5 },
+      { id: 'right', share: 0.5 },
+    ]
+    line.schedule.batchSize = 2
+    line.customer.demandPerShift = 288
+    return line
+  }
+
+  it.each([7, 11, 13, 480, 600])(
+    'orders one piece fewer than the demand of %d in a shift, the last falling on its end',
+    (demand) => {
+      const line = saturatedLine([process('a', { kind: 'constant', value: 10 })])
+      line.customer.demandPerShift = demand
+
+      const { events } = simulate(line, { seed: 1, durationSeconds: 28_800 })
+
+      expect(count(events, 'ordered')).toBe(demand - 1)
+      expect(count(simulate(line, { seed: 1, durationSeconds: 28_800 * 3 }).events, 'ordered')).toBe(demand * 3 - 1)
+    },
+  )
+
+  it('serves a waiting order with the piece it asks for, though finished goods are full of another variant', () => {
+    const line = twoVariants()
+    line.finishedGoods = { capacity: 1, initialStock: 1 }
+    line.customer.demandPerShift = 19.2
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 6001 })
+    const variantOf = new Map(
+      events.flatMap((event) => ('variant' in event && 'item' in event ? [[event.item, event.variant]] : [])),
+    )
+    const orders = new Map(events.flatMap((event) => (event.kind === 'ordered' ? [[event.order, event]] : [])))
+
+    const shipped = events.filter((event) => event.kind === 'shipped')
+    expect(shipped).toHaveLength(4)
+    for (const shipment of shipped) {
+      expect(variantOf.get(shipment.item)).toBe(orders.get(shipment.order)!.variant)
+      expect(shipment.at).toBe(orders.get(shipment.order)!.at)
+    }
+  })
+
+  it('serves each waiting order with the first piece of its variant to be finished', () => {
+    const line = twoVariants()
+    line.supplier = { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 1000 }, deliveryQuantity: 4 }
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 1100 })
+    const shipped = events.filter((event) => event.kind === 'shipped')
+
+    expect(shipped.map((event) => [event.at, event.item, event.order])).toEqual([
+      [1010, 1, 1],
+      [1020, 2, 3],
+      [1030, 3, 2],
+      [1040, 4, 4],
+    ])
+  })
+})
+
 describe('simulate, with breakdowns', () => {
   function failingLine(cycleTime: Distribution, timeBetween: Distribution, timeToRepair: Distribution): LineModel {
     const line = saturatedLine([process('a', cycleTime)])

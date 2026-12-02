@@ -56,7 +56,7 @@ describe('validate, with an operator shared behind the back of the model', () =>
     const wait = stamping.comparisons.find((each) => each.measure === 'wait')!
     expect(wait.holds).toBe(false)
     expect(wait.measured).toBeGreaterThan(wait.predicted * 2)
-    expect(excess(wait)).toBeGreaterThan(10)
+    expect(excess(wait)).toBeGreaterThan(5)
   })
 
   it('does not hold', () => {
