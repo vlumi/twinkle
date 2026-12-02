@@ -7,6 +7,7 @@ import { recordShift } from '../core/floor/record.ts'
 import { fingerprint } from '../core/model/fingerprint.ts'
 import { sampleLine } from '../core/model/sample.ts'
 import { toJsonl } from '../core/run/jsonl.ts'
+import { simulate } from '../core/sim/simulate.ts'
 import App from './App.tsx'
 
 function totals() {
@@ -45,7 +46,7 @@ describe('the page', () => {
 
     const seed = screen.getByRole('spinbutton', { name: 'Seed' })
     await userEvent.clear(seed)
-    await userEvent.type(seed, '7')
+    await userEvent.type(seed, '7{Enter}')
 
     expect(screen.getByText('Simulated: Bracket line, seed 7, 37 h 30 min.')).toBeInTheDocument()
     expect(paintingLoad()).not.toEqual(before)
@@ -55,7 +56,7 @@ describe('the page', () => {
     render(<App />)
     const shifts = screen.getByRole('spinbutton', { name: 'Shifts' })
     await userEvent.clear(shifts)
-    await userEvent.type(shifts, '2')
+    await userEvent.type(shifts, '2{Enter}')
     expect(screen.getByText('Simulated: Bracket line, seed 1, 15 h.')).toBeInTheDocument()
   })
 
@@ -65,11 +66,34 @@ describe('the page', () => {
     expect(screen.getByText('Simulated: Bracket line, seed 1, 37 h 30 min.')).toBeInTheDocument()
   })
 
+  it('does not take the digits on the way to a number for the number', async () => {
+    render(<App />)
+    const shifts = screen.getByRole('spinbutton', { name: 'Shifts' })
+    await userEvent.clear(shifts)
+    await userEvent.type(shifts, '12')
+    expect(screen.getByText('Simulated: Bracket line, seed 1, 37 h 30 min.')).toBeInTheDocument()
+
+    await userEvent.tab()
+    expect(screen.getByText('Simulated: Bracket line, seed 1, 90 h.')).toBeInTheDocument()
+  })
+
+  it('records a shift again with the seed it had before the run was cleared', async () => {
+    render(<App />)
+    const seed = screen.getByRole('spinbutton', { name: 'Shift seed' })
+    await userEvent.clear(seed)
+    await userEvent.type(seed, '4{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Record a shift' }))
+
+    expect(screen.getByRole('spinbutton', { name: 'Shift seed' })).toHaveValue(4)
+  })
+
   it('records another shift when the shift seed changes', async () => {
     render(<App />)
     const seed = screen.getByRole('spinbutton', { name: 'Shift seed' })
     await userEvent.clear(seed)
-    await userEvent.type(seed, '4')
+    await userEvent.type(seed, '4{Enter}')
     expect(screen.getByText('Measured: Bracket line, seed 4, 7 h 30 min.')).toBeInTheDocument()
   })
 
@@ -151,6 +175,29 @@ describe('the page, loading files', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'older.jsonl cannot be used as a run: it is a run of another version of "Bracket line".',
     )
+  })
+
+  it('refuses a simulated run as a measurement', async () => {
+    render(<App />)
+    const run = simulate(sampleLine(), { seed: 9, durationSeconds: 27_000 })
+    const file = new File([toJsonl(run)], 'sample-sim-9.jsonl')
+
+    await userEvent.upload(screen.getByLabelText('Load a run…'), file)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'sample-sim-9.jsonl cannot be used as a run: it is a simulated run, and a measurement has to come from the floor.',
+    )
+    expect(within(screen.getByLabelText('Totals')).getAllByText('simulated')).toHaveLength(1)
+  })
+
+  it('takes the complaint about a file away once the floor is changed', async () => {
+    render(<App />)
+    await userEvent.upload(screen.getByLabelText('Load a run…'), new File(['not a run'], 'notes.jsonl'))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Drift' }))
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('refuses a file that is not a run', async () => {

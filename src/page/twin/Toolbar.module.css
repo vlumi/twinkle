@@ -77,3 +77,8 @@
 .note {
   color: var(--muted);
 }
+
+.field input[aria-invalid='true'] {
+  border-color: var(--alert);
+  outline-color: var(--alert);
+}

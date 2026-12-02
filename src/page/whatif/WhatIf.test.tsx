@@ -11,7 +11,7 @@ async function add(change: string) {
 async function set(field: string, value: string) {
   const input = screen.getByRole('spinbutton', { name: field })
   await userEvent.clear(input)
-  await userEvent.type(input, value)
+  await userEvent.type(input, `${value}{Enter}`)
 }
 
 function outcome(measure: string): string[] {
@@ -87,6 +87,21 @@ describe('what if', () => {
 
     const whatIf = within(screen.getByRole('img', { name: 'What if: value stream map of Bracket line' }))
     expect(whatIf.getByText('takt 56.3 s · batches of 10')).toBeInTheDocument()
+  })
+
+  it('drops the changes when the floor, and with it the baseline they were made on, changes', async () => {
+    render(<App />)
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: 'Add a change' }),
+      within(screen.getByRole('combobox', { name: 'Add a change' })).getByRole('option', {
+        name: /^Painting: cycle time/,
+      }),
+    )
+    expect(within(screen.getByRole('list', { name: 'Changes' })).getAllByRole('listitem')).toHaveLength(1)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+
+    expect(within(screen.getByRole('list', { name: 'Changes' })).queryAllByRole('listitem')).toHaveLength(0)
   })
 
   it('does not offer a lever that is already being changed', async () => {

@@ -9,7 +9,8 @@ import { describeChange, describeDoubts, formatMeasure, LEVEL_LABEL, MEASURE_LAB
 
 /** The saved scenarios, best first on the chosen measure, each with where its bottleneck is and how far to believe it. */
 export function Scenarios({ twin }: { twin: Twin }) {
-  const { line, baseline, validation, ranking, rankingMeasure, setRankingMeasure, setChanges, deleteScenario } = twin
+  const { line, baseline, validation, ranking, rankingMeasure, unfitScenarios } = twin
+  const { setRankingMeasure, setChanges, deleteScenario } = twin
   const nameOf = (id: string | null) =>
     id === null ? 'none stands out' : line.processes.find((process) => process.id === id)!.name
 
@@ -22,7 +23,30 @@ export function Scenarios({ twin }: { twin: Twin }) {
         that is.
       </p>
 
-      {!ranking && <p className={styles.lead}>None saved yet. Try a change above and save it under a name.</p>}
+      {!ranking && unfitScenarios.length === 0 && (
+        <p className={styles.lead}>None saved yet. Try a change above and save it under a name.</p>
+      )}
+
+      {unfitScenarios.length > 0 && (
+        <ul className={styles.unfit} aria-label="Scenarios that do not fit this line">
+          {unfitScenarios.map((scenario) => (
+            <li key={scenario.name}>
+              <span>
+                <strong>{scenario.name}</strong> was saved for a line of this name that it no longer fits, and is not
+                ranked.
+              </span>
+              <button
+                className={toolbar.button}
+                type="button"
+                onClick={() => deleteScenario(scenario.name)}
+                aria-label={`Delete ${scenario.name}`}
+              >
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {ranking && (
         <>

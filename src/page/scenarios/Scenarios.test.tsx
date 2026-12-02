@@ -9,7 +9,7 @@ async function tryChange(change: RegExp, field: RegExp, value: string) {
   await userEvent.selectOptions(select, option)
   const input = screen.getByRole('spinbutton', { name: field })
   await userEvent.clear(input)
-  await userEvent.type(input, value)
+  await userEvent.type(input, `${value}{Enter}`)
 }
 
 async function removeChanges() {
@@ -200,6 +200,23 @@ describe('scenarios', () => {
 
     expect(rankedNames()).toEqual(['Faster painting', 'Baseline'])
     expect(ranking().getByText('Painting: cycle time to 38 s')).toBeInTheDocument()
+  })
+
+  it('are shown, not ranked, when they were saved for a line they do not fit, and can be deleted', async () => {
+    localStorage.setItem(
+      'twinkle:scenarios:Bracket line',
+      JSON.stringify([{ name: 'Faster plating', changes: [{ target: 'plating', lever: 'cycle time', value: 10 }] }]),
+    )
+    render(<App />)
+
+    const unfit = within(screen.getByRole('list', { name: 'Scenarios that do not fit this line' }))
+    expect(unfit.getByText('Faster plating')).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Scenarios ranked' })).not.toBeInTheDocument()
+
+    await userEvent.click(unfit.getByRole('button', { name: 'Delete Faster plating' }))
+
+    expect(screen.getByText(/^None saved yet\./)).toBeInTheDocument()
+    expect(localStorage.getItem('twinkle:scenarios:Bracket line')).toBe('[]')
   })
 
   it('are still there when the page is opened again', async () => {

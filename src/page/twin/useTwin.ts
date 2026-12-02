@@ -53,11 +53,16 @@ export interface Twin {
   whatIf: Simulated | undefined
   /** The saved scenarios that fit this line. */
   scenarios: Scenario[]
+  /** The saved scenarios that do not: kept, and shown as such, so that none is lost or overwritten unseen. */
+  unfitScenarios: Scenario[]
   rankingMeasure: RankingMeasure
   /** The saved scenarios tried on the baseline, best first; undefined when none is saved. */
   ranking: Ranking | undefined
   setSimulation: (settings: SimulationSettings) => void
+  /** Changes where the measured numbers come from. The changes being tried are dropped: the baseline they were made on is gone. */
   setFloor: (setting: FloorSetting) => void
+  /** Records a shift again with the seed and effects last recorded with. */
+  recordShift: () => void
   setChanges: (changes: Change[]) => void
   setRankingMeasure: (measure: RankingMeasure) => void
   /** Saves the changes being tried under a name, replacing a scenario of the same name. */
@@ -67,7 +72,9 @@ export interface Twin {
   loadRun: (fileName: string, text: string) => void
 }
 
-const FIRST_FLOOR: FloorSetting = { kind: 'recorded', seed: 1, effects: ALL_EFFECTS }
+type Recorded = Extract<FloorSetting, { kind: 'recorded' }>
+
+const FIRST_FLOOR: Recorded = { kind: 'recorded', seed: 1, effects: ALL_EFFECTS }
 /** The shifts after the measured one that the model is calibrated on. */
 const CALIBRATION_SHIFTS = 5
 const VALIDATION_REPLICATIONS = 20
@@ -77,7 +84,8 @@ const RANKING_REPLICATIONS = 10
 export function useTwin(): Twin {
   const [line, setLine] = useState(sampleLine)
   const [simulation, setSimulation] = useState<SimulationSettings>({ seed: 1, shifts: 5 })
-  const [floor, setFloor] = useState<FloorSetting>(FIRST_FLOOR)
+  const [floor, setFloorSetting] = useState<FloorSetting>(FIRST_FLOOR)
+  const [lastRecorded, setLastRecorded] = useState<Recorded>(FIRST_FLOOR)
   const [problem, setProblem] = useState<string>()
   const [changes, setChanges] = useState<Change[]>([])
   const [saved, setSaved] = useState<Scenario[]>(() => readScenarios(line.name))
@@ -122,6 +130,7 @@ export function useTwin(): Twin {
     () => saved.filter((scenario) => appliesTo(baseline.line, scenario.changes)),
     [saved, baseline],
   )
+  const unfitScenarios = useMemo(() => saved.filter((scenario) => !scenarios.includes(scenario)), [saved, scenarios])
 
   const ranking = useMemo(() => {
     if (scenarios.length === 0) return undefined
@@ -132,6 +141,13 @@ export function useTwin(): Twin {
       durationSeconds: simulation.shifts * line.shiftSeconds,
     })
   }, [baseline, scenarios, rankingMeasure, simulation, line])
+
+  const setFloor = (setting: FloorSetting) => {
+    setFloorSetting(setting)
+    if (setting.kind === 'recorded') setLastRecorded(setting)
+    setChanges([])
+    setProblem(undefined)
+  }
 
   const keep = (next: Scenario[]) => {
     setSaved(next)
@@ -148,16 +164,16 @@ export function useTwin(): Twin {
     setLine(result.model)
     setChanges([])
     setSaved(readScenarios(result.model.name))
-    setFloor((current) => (current.kind === 'loaded' ? FIRST_FLOOR : current))
+    if (floor.kind === 'loaded') setFloorSetting(lastRecorded)
   }
 
   const loadRun = (fileName: string, text: string) => {
     try {
       const run = fromJsonl(text)
+      if (run.source !== 'floor') throw new Error('it is a simulated run, and a measurement has to come from the floor')
       if (run.line !== line.name) throw new Error(`it is a run of "${run.line}", not of "${line.name}"`)
       if (run.model !== fingerprint(line)) throw new Error(`it is a run of another version of "${line.name}"`)
       measure(run, line)
-      setProblem(undefined)
       setFloor({ kind: 'loaded', fileName, run })
     } catch (error) {
       setProblem(`${fileName} cannot be used as a run: ${(error as Error).message}.`)
@@ -177,10 +193,12 @@ export function useTwin(): Twin {
     changes,
     whatIf,
     scenarios,
+    unfitScenarios,
     rankingMeasure,
     ranking,
     setSimulation,
     setFloor,
+    recordShift: () => setFloor(lastRecorded),
     setChanges,
     setRankingMeasure,
     saveScenario: (name) => keep([...saved.filter((scenario) => scenario.name !== name), { name, changes }]),
