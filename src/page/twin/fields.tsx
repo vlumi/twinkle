@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react'
+import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import styles from './Toolbar.module.css'
 
 interface NumberFieldProps {
@@ -16,7 +16,9 @@ interface NumberFieldProps {
 
 /**
  * A number input that only reports values it can stand behind: finite, whole where it should be, and within
- * its bounds. What is typed on the way there stays in the field without being passed on.
+ * its bounds. What is typed stays in the field until it is entered or left, so that the digits on the way to
+ * a number are not each taken for the number; a step with the arrows is reported at once. A value that
+ * cannot stand is marked while it is there and gives way to the last good one when the field is left.
  */
 export function NumberField({ label, name, unit, value, min, max, step = 1, onChange }: NumberFieldProps) {
   const [draft, setDraft] = useState(String(value))
@@ -26,19 +28,43 @@ export function NumberField({ label, name, unit, value, min, max, step = 1, onCh
     setDraft(String(value))
   }
 
+  const parsed = Number(draft)
+  const whole = step % 1 !== 0 || Number.isInteger(parsed)
+  const valid =
+    draft.trim() !== '' && Number.isFinite(parsed) && whole && parsed >= min && (max === undefined || parsed <= max)
+
+  const report = (text: string) => {
+    const next = Number(text)
+    if (next === reported) return
+    setReported(next)
+    onChange(next)
+  }
+  const settle = () => (valid ? report(draft) : setDraft(String(reported)))
+
   const change = (event: ChangeEvent<HTMLInputElement>) => {
     setDraft(event.target.value)
-    const next = event.target.valueAsNumber
-    const whole = step % 1 !== 0 || Number.isInteger(next)
-    if (Number.isFinite(next) && whole && next >= min && (max === undefined || next <= max)) {
-      setReported(next)
-      onChange(next)
-    }
+    const stepped = !('inputType' in event.nativeEvent)
+    if (stepped && event.target.validity.valid && event.target.value !== '') report(event.target.value)
   }
+  const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') settle()
+  }
+
   return (
     <label className={styles.field}>
       {label}
-      <input type="number" aria-label={name} value={draft} min={min} max={max} step={step} onChange={change} />
+      <input
+        type="number"
+        aria-label={name}
+        aria-invalid={!valid}
+        value={draft}
+        min={min}
+        max={max}
+        step={step}
+        onChange={change}
+        onBlur={settle}
+        onKeyDown={keyDown}
+      />
       {unit}
     </label>
   )
