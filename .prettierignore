@@ -1,6 +1,5 @@
 dist
 node_modules
-public/data
 docs
 *.md
 package-lock.json

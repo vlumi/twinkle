@@ -2,8 +2,9 @@ import { parseArgs } from 'node:util'
 import { recordShift } from '../core/floor/record.ts'
 import { measure } from '../core/run/measure.ts'
 import { formatDuration } from '../core/text/duration.ts'
-import { inRuns, readLine, stem, UsageError, writeRun } from './files.ts'
-import { main, positiveInteger, seedNumber } from './main.ts'
+import { formatPieces } from '../core/text/table.ts'
+import { inRuns, readLine, stem, writeRun } from './files.ts'
+import { main, positiveInteger, seedNumber, UsageError } from './main.ts'
 
 const usage = 'npm run floor -- <line.json> [--shifts 1] [--seed 1] [--no-noise] [--no-drift] [--no-shared-operator]'
 
@@ -45,7 +46,7 @@ main(usage, () => {
 
     const report = measure(run, model)
     console.log(
-      `${file}  ${run.events.length} events, ${report.throughputPerShift} pieces, lead time ${formatDuration(report.leadTimeSeconds)}`,
+      `${file}  ${run.events.length} events, ${formatPieces(report.throughputPerShift)} pieces, lead time ${formatDuration(report.leadTimeSeconds)}`,
     )
   }
 })

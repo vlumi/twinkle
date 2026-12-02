@@ -1,5 +1,7 @@
 import { InputError } from '../core/input-error.ts'
-import { UsageError } from './files.ts'
+
+/** A mistake in how a command was called. */
+export class UsageError extends Error {}
 
 /**
  * Runs a command, turning a mistake in how it was called or in what it was given into a message instead

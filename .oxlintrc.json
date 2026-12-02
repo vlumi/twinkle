@@ -19,8 +19,89 @@
           {
             "patterns": [
               {
-                "group": ["react", "react-dom", "node:*", "**/page/**"],
-                "message": "The core has no browser, framework or Node dependency."
+                "regex": "^[^.]",
+                "message": "The core imports nothing but its own files."
+              },
+              {
+                "regex": "(^|/)(page|cli)/",
+                "message": "The core does not know the page or the commands."
+              }
+            ]
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "Math",
+            "property": "random",
+            "message": "Randomness in the core comes from a seed."
+          },
+          {
+            "object": "Date",
+            "property": "now",
+            "message": "The core has no clock but the simulation's."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/core/**/*.test.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^[^.v]",
+                "message": "The core imports nothing but its own files."
+              },
+              {
+                "regex": "^v[^i]",
+                "message": "The core imports nothing but its own files."
+              },
+              {
+                "regex": "^vite($|/)",
+                "message": "The core imports nothing but its own files."
+              },
+              {
+                "regex": "(^|/)(page|cli)/",
+                "message": "The core does not know the page or the commands."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/page/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "/floor/hidden(\\.ts)?$",
+                "message": "Nothing outside the floor sees the hidden line."
+              },
+              {
+                "regex": "(^|/)cli/",
+                "message": "The page does not know the commands."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/cli/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "(^|/)page/",
+                "message": "The commands do not know the page."
               }
             ]
           }

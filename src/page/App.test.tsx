@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import sample from '../../lines/sample.json' with { type: 'json' }
-import { ALL_EFFECTS } from '../core/floor/hidden.ts'
+import { ALL_EFFECTS } from '../core/floor/effects.ts'
 import { recordShift } from '../core/floor/record.ts'
 import { fingerprint } from '../core/model/fingerprint.ts'
 import { sampleLine } from '../core/model/sample.ts'

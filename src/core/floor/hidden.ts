@@ -2,19 +2,7 @@ import type { Distribution } from '../model/distribution.ts'
 import type { Buffer, LineModel, Process } from '../model/line.ts'
 import { nominalNumbers } from '../model/nominal.ts'
 import { Random } from '../sim/random.ts'
-
-/** The ways in which the floor differs from the nominal model, each of which can be switched off. */
-export interface FloorEffects {
-  /** The true parameters are not the nominal ones. */
-  noise: boolean
-  /** Cycles get slower over a shift. */
-  drift: boolean
-  /** Two processes share one operator, which the model has no way to say. */
-  sharedOperator: boolean
-}
-
-export const ALL_EFFECTS: FloorEffects = { noise: true, drift: true, sharedOperator: true }
-export const NO_EFFECTS: FloorEffects = { noise: false, drift: false, sharedOperator: false }
+import type { FloorEffects } from './effects.ts'
 
 /** The line as it really is. Nothing outside the floor gets to see this; the twin has to find it in the events. */
 export interface HiddenLine {

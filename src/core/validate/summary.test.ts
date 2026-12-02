@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_EFFECTS } from '../floor/hidden.ts'
+import { ALL_EFFECTS } from '../floor/effects.ts'
 import { recordShift } from '../floor/record.ts'
 import { sampleLine } from '../model/sample.ts'
 import { sensitivities } from './sensitivity.ts'

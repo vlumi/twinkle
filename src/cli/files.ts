@@ -6,8 +6,7 @@ import type { LineModel } from '../core/model/line.ts'
 import { parseLineModel } from '../core/model/parse.ts'
 import { fromJsonl, toJsonl } from '../core/run/jsonl.ts'
 import type { Run } from '../core/run/run.ts'
-
-export class UsageError extends Error {}
+import { UsageError } from './main.ts'
 
 export function readLine(path: string): LineModel {
   const result = parseLineModel(readJson(path))

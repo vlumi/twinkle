@@ -4,7 +4,7 @@ import { sampleLine } from '../model/sample.ts'
 import type { LineEvent, Run } from '../run/run.ts'
 import { derivedSeed } from '../sim/random.ts'
 import { simulate } from '../sim/simulate.ts'
-import { ALL_EFFECTS, NO_EFFECTS } from './hidden.ts'
+import { ALL_EFFECTS, NO_EFFECTS } from './effects.ts'
 import { recordShift } from './record.ts'
 
 type ProcessEvent = Extract<LineEvent, { process: string }>

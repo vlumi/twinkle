@@ -1,4 +1,4 @@
-import type { FloorEffects } from '../../core/floor/hidden.ts'
+import type { FloorEffects } from '../../core/floor/effects.ts'
 import { FileButton, NumberField } from './fields.tsx'
 import styles from './Toolbar.module.css'
 import type { FloorSetting, Twin } from './useTwin.ts'
