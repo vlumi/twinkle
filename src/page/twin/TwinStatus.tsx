@@ -39,8 +39,9 @@ export function TwinStatus({ line, validation }: TwinStatusProps) {
     <section className={styles.section} aria-labelledby="twin">
       <h2 id="twin">The twin</h2>
       <p className={styles.verdict}>
-        Calibrated on {seeds.length} recorded shifts (seeds {seeds[0]} to {seeds.at(-1)}) and tried against the measured
-        one, which it had not seen, with {validation.prediction.replications} simulated shifts.{' '}
+        Calibrated on {seeds.length} recorded shifts (seeds {seeds.join(', ')}) and tried against the measured one,
+        which it had not seen, with {validation.prediction.replications} simulated shifts, seeds from{' '}
+        {validation.prediction.seed}.{' '}
         <strong className={validation.holds ? styles.holds : styles.fails}>
           {validation.holds ? 'Holds.' : 'Does not hold.'}
         </strong>{' '}
@@ -61,8 +62,8 @@ export function TwinStatus({ line, validation }: TwinStatusProps) {
             </tr>
           </thead>
           <tbody>
-            {off.map(({ where, comparison }) => (
-              <tr key={`${where}/${comparison.measure}`}>
+            {off.map(({ where, comparison }, index) => (
+              <tr key={index}>
                 <th scope="row">{where}</th>
                 <td>{comparison.measure}</td>
                 <td>{amount(comparison.measure, comparison.measured)}</td>

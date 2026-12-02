@@ -1,7 +1,8 @@
+import { fingerprint } from '../model/fingerprint.ts'
 import type { LineModel } from '../model/line.ts'
 import { overallMeasures, type OverallMeasures } from '../run/overall.ts'
 import type { Report } from '../run/report.ts'
-import { replicate } from '../sim/replicate.ts'
+import { replicate, type ReplicationOptions } from '../sim/replicate.ts'
 import { average, deviation } from '../stats/moments.ts'
 import { studentQuantile } from '../stats/quantiles.ts'
 import { applyChanges, type Scenario } from './scenario.ts'
@@ -11,11 +12,17 @@ export type RankingMeasure = keyof OverallMeasures
 /** More output is better; less lead time and less stock are. */
 const HIGHER_IS_BETTER: Record<RankingMeasure, boolean> = { throughput: true, leadTime: false, stock: false }
 
-export interface RankingOptions {
+export interface RankingOptions extends ReplicationOptions {
   measure: RankingMeasure
-  seed: number
-  replications: number
-  durationSeconds: number
+}
+
+/** A baseline and scenarios on it, each simulated under the same seeds: what any ranking of them is read from. */
+export interface Trials {
+  /** The fingerprint of the baseline model. */
+  model: string
+  prediction: ReplicationOptions
+  baseline: Report[]
+  scenarios: { scenario: Scenario; reports: Report[] }[]
 }
 
 export interface Outcome {
@@ -31,11 +38,15 @@ export interface ScenarioOutcome extends Outcome {
   change: number
   /** Whether that difference stands clear of the chance in the replications; a ranking by anything less is a coin toss. */
   clear: boolean
+  /** Whether the bottleneck is another process than the baseline's, or none where there was one. */
+  bottleneckMoved: boolean
 }
 
 export interface Ranking {
   measure: RankingMeasure
-  prediction: { seed: number; replications: number; durationSeconds: number }
+  /** The fingerprint of the baseline model. */
+  model: string
+  prediction: ReplicationOptions
   baseline: Outcome
   /** Best first on the measure. */
   scenarios: ScenarioOutcome[]
@@ -47,32 +58,51 @@ const CHANCE_OF_A_FLUKE = 0.05
 /**
  * Tries each scenario on the baseline with the same seeds as the baseline itself, replication by
  * replication, so that a scenario is compared with the baseline under the same breakdowns and the same
- * slow cycles. The answer is an order, and how far to believe it; the numbers are only as good as the model.
+ * slow cycles. This is where the simulating is done; ranking on one measure or another reads the same trials.
  */
-export function rankScenarios(baseline: LineModel, scenarios: Scenario[], options: RankingOptions): Ranking {
-  const { measure, seed, replications, durationSeconds } = options
-  const baselineReports = replicate(baseline, options)
-  const baselineValues = baselineReports.map((report) => overallMeasures(report)[measure])
+export function tryScenarios(baseline: LineModel, scenarios: Scenario[], options: ReplicationOptions): Trials {
+  const { seed, replications, durationSeconds } = options
+  return {
+    model: fingerprint(baseline),
+    prediction: { seed, replications, durationSeconds },
+    baseline: replicate(baseline, options),
+    scenarios: scenarios.map((scenario) => ({
+      scenario,
+      reports: replicate(applyChanges(baseline, scenario.changes), options),
+    })),
+  }
+}
 
-  const outcomes = scenarios.map((scenario): ScenarioOutcome => {
-    const reports = replicate(applyChanges(baseline, scenario.changes), options)
+/** The answer is an order, and how far to believe it; the numbers are only as good as the model. */
+export function rank(trials: Trials, measure: RankingMeasure): Ranking {
+  const baseline = outcomeOf(trials.baseline)
+  const baselineValues = trials.baseline.map((report) => overallMeasures(report)[measure])
+  const baselineValue = average(baselineValues)
+
+  const outcomes = trials.scenarios.map(({ scenario, reports }): ScenarioOutcome => {
     const differences = reports.map((report, index) => overallMeasures(report)[measure] - baselineValues[index]!)
-    const baselineValue = average(baselineValues)
+    const outcome = outcomeOf(reports)
     return {
       scenario,
-      ...outcomeOf(reports),
+      ...outcome,
       change: baselineValue === 0 ? 0 : average(differences) / baselineValue,
       clear: isClear(differences),
+      bottleneckMoved: outcome.bottleneck !== baseline.bottleneck,
     }
   })
 
   const direction = HIGHER_IS_BETTER[measure] ? -1 : 1
   return {
     measure,
-    prediction: { seed, replications, durationSeconds },
-    baseline: outcomeOf(baselineReports),
+    model: trials.model,
+    prediction: trials.prediction,
+    baseline,
     scenarios: outcomes.toSorted((a, b) => direction * (a.measures[measure] - b.measures[measure])),
   }
+}
+
+export function rankScenarios(baseline: LineModel, scenarios: Scenario[], options: RankingOptions): Ranking {
+  return rank(tryScenarios(baseline, scenarios, options), options.measure)
 }
 
 /** A paired t-test on the differences, replication by replication; one replication can tell nothing. */

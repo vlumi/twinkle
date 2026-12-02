@@ -17,5 +17,6 @@ export const UNIT_LABEL: Record<Unit, string> = {
 }
 
 export function formatValue(value: number, unit: Unit): string {
-  return unit === 'seconds' ? formatDuration(value) : `${value} ${UNIT_LABEL[unit]}`
+  if (unit === 'seconds') return formatDuration(value)
+  return unit === 'pieces' && value === 1 ? '1 piece' : `${value} ${UNIT_LABEL[unit]}`
 }

@@ -10,8 +10,9 @@ import { fromJsonl } from '../../core/run/jsonl.ts'
 import { measure } from '../../core/run/measure.ts'
 import type { Report } from '../../core/run/report.ts'
 import type { Run } from '../../core/run/run.ts'
-import { rankScenarios, type Ranking, type RankingMeasure } from '../../core/scenario/rank.ts'
+import { rank, tryScenarios, type Ranking, type RankingMeasure, type Trials } from '../../core/scenario/rank.ts'
 import { appliesTo, applyChanges, type Change, type Scenario } from '../../core/scenario/scenario.ts'
+import type { ReplicationOptions } from '../../core/sim/replicate.ts'
 import { simulate } from '../../core/sim/simulate.ts'
 import { validate, type Validation } from '../../core/validate/validate.ts'
 import { readScenarios, writeScenarios } from '../scenarios/storage.ts'
@@ -49,8 +50,8 @@ export interface Twin {
   baseline: Simulated
   /** The changes being tried on the baseline. */
   changes: Change[]
-  /** The baseline with the changes made; undefined when nothing is changed. */
-  whatIf: Simulated | undefined
+  /** The baseline with the changes made, and the two tried against each other; undefined when nothing is changed. */
+  whatIf: (Simulated & { trials: Trials }) | undefined
   /** The saved scenarios that fit this line. */
   scenarios: Scenario[]
   /** The saved scenarios that do not: kept, and shown as such, so that none is lost or overwritten unseen. */
@@ -123,8 +124,12 @@ export function useTwin(): Twin {
   const whatIf = useMemo(() => {
     if (changes.length === 0) return undefined
     const changed = applyChanges(baseline.line, changes)
-    return { line: changed, simulated: simulateLine(changed, simulation) }
-  }, [baseline, simulation, changes])
+    return {
+      line: changed,
+      simulated: simulateLine(changed, simulation),
+      trials: tryScenarios(baseline.line, [{ name: 'What if', changes }], replicationsOf(simulation, line)),
+    }
+  }, [baseline, simulation, changes, line])
 
   const scenarios = useMemo(
     () => saved.filter((scenario) => appliesTo(baseline.line, scenario.changes)),
@@ -132,15 +137,12 @@ export function useTwin(): Twin {
   )
   const unfitScenarios = useMemo(() => saved.filter((scenario) => !scenarios.includes(scenario)), [saved, scenarios])
 
-  const ranking = useMemo(() => {
+  const trials = useMemo(() => {
     if (scenarios.length === 0) return undefined
-    return rankScenarios(baseline.line, scenarios, {
-      measure: rankingMeasure,
-      seed: simulation.seed,
-      replications: RANKING_REPLICATIONS,
-      durationSeconds: simulation.shifts * line.shiftSeconds,
-    })
-  }, [baseline, scenarios, rankingMeasure, simulation, line])
+    return tryScenarios(baseline.line, scenarios, replicationsOf(simulation, line))
+  }, [baseline, scenarios, simulation, line])
+
+  const ranking = useMemo(() => trials && rank(trials, rankingMeasure), [trials, rankingMeasure])
 
   const setFloor = (setting: FloorSetting) => {
     setFloorSetting(setting)
@@ -205,6 +207,14 @@ export function useTwin(): Twin {
     deleteScenario: (name) => keep(saved.filter((scenario) => scenario.name !== name)),
     loadLine,
     loadRun,
+  }
+}
+
+function replicationsOf(settings: SimulationSettings, line: LineModel): ReplicationOptions {
+  return {
+    seed: settings.seed,
+    replications: RANKING_REPLICATIONS,
+    durationSeconds: settings.shifts * line.shiftSeconds,
   }
 }
 

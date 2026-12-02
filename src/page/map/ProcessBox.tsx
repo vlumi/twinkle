@@ -1,7 +1,8 @@
 import type { NumbersSource, ProcessNumbers } from '../../core/map/numbers.ts'
 import type { Process } from '../../core/model/line.ts'
 import { formatDurationShort } from '../../core/text/duration.ts'
-import { formatShare, SOURCE_SHORT } from './format.ts'
+import { percent } from '../../core/text/table.ts'
+import { SOURCE_SHORT } from './format.ts'
 import { BOX } from './layout.ts'
 import styles from './LineMap.module.css'
 
@@ -17,15 +18,15 @@ interface ProcessBoxProps {
   columns: ProcessColumn[]
 }
 
-const ROWS: { label: string; title: string; of: (numbers: ProcessNumbers) => string }[] = [
+const ROWS: { label: string; title: string; of: (numbers: ProcessNumbers, process: Process) => string }[] = [
   { label: 'C/T', title: 'Cycle time', of: (numbers) => formatDurationShort(numbers.cycleSeconds) },
   {
     label: 'C/O',
     title: 'Changeover time',
-    of: (numbers) => (numbers.changeoverSeconds === 0 ? '–' : formatDurationShort(numbers.changeoverSeconds)),
+    of: (numbers, process) => (process.changeover ? formatDurationShort(numbers.changeoverSeconds) : '–'),
   },
-  { label: 'Uptime', title: 'Share of time not broken down', of: (numbers) => formatShare(numbers.uptime) },
-  { label: 'Load', title: 'Share of time working, changing over or down', of: (numbers) => formatShare(numbers.load) },
+  { label: 'Uptime', title: 'Share of time not broken down', of: (numbers) => percent(numbers.uptime) },
+  { label: 'Load', title: 'Share of time working, changing over or down', of: (numbers) => percent(numbers.load) },
 ]
 
 const DATA_BOX_HEIGHT = (ROWS.length + 1) * BOX.rowHeight + 6
@@ -101,7 +102,7 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
           </text>
           {columns.map((column, index) => (
             <text key={column.source} x={columnRight(index)} y={rowBase(rowIndex + 1)} textAnchor="end">
-              {row.of(column.numbers)}
+              {row.of(column.numbers, process)}
             </text>
           ))}
         </g>

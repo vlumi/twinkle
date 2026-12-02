@@ -2,6 +2,7 @@ import type { LineModel } from '../../core/model/line.ts'
 import { confidenceIn } from '../../core/scenario/confidence.ts'
 import type { RankingMeasure, ScenarioOutcome } from '../../core/scenario/rank.ts'
 import { signedPercent } from '../../core/text/table.ts'
+import { Prediction } from '../twin/Prediction.tsx'
 import toolbar from '../twin/Toolbar.module.css'
 import type { Twin } from '../twin/useTwin.ts'
 import styles from './Scenarios.module.css'
@@ -82,7 +83,6 @@ export function Scenarios({ twin }: { twin: Twin }) {
                   key={outcome.scenario.name}
                   outcome={outcome}
                   measure={rankingMeasure}
-                  baselineBottleneck={nameOf(ranking.baseline.bottleneck)}
                   bottleneck={nameOf(outcome.bottleneck)}
                   line={baseline.line}
                   confidence={confidenceIn(outcome.scenario, baseline.line, validation, rankingMeasure)}
@@ -100,16 +100,21 @@ export function Scenarios({ twin }: { twin: Twin }) {
               </tr>
             </tbody>
           </table>
+          <Prediction model={ranking.model} calibrated={validation !== undefined} prediction={ranking.prediction} />
         </>
       )}
     </section>
   )
 }
 
+function bottleneckText(outcome: ScenarioOutcome, name: string): string {
+  if (outcome.bottleneck === null) return outcome.bottleneckMoved ? 'none stands out any more' : 'none stands out'
+  return outcome.bottleneckMoved ? `moves to ${name}` : `stays at ${name}`
+}
+
 interface ScenarioRowProps {
   outcome: ScenarioOutcome
   measure: RankingMeasure
-  baselineBottleneck: string
   bottleneck: string
   line: LineModel
   confidence: ReturnType<typeof confidenceIn>
@@ -117,16 +122,7 @@ interface ScenarioRowProps {
   onDelete: () => void
 }
 
-function ScenarioRow({
-  outcome,
-  measure,
-  baselineBottleneck,
-  bottleneck,
-  line,
-  confidence,
-  onEdit,
-  onDelete,
-}: ScenarioRowProps) {
+function ScenarioRow({ outcome, measure, bottleneck, line, confidence, onEdit, onDelete }: ScenarioRowProps) {
   const { scenario } = outcome
   return (
     <tr>
@@ -142,12 +138,12 @@ function ScenarioRow({
       <td className={outcome.clear ? undefined : styles.unclear}>
         {outcome.clear ? signedPercent(outcome.change, 1) : 'no clear difference'}
       </td>
-      <td>{bottleneck === baselineBottleneck ? `stays at ${bottleneck}` : `moves to ${bottleneck}`}</td>
+      <td>{bottleneckText(outcome, bottleneck)}</td>
       <td>
         <span className={styles[confidence.level]}>{LEVEL_LABEL[confidence.level]}</span>
         <ul className={styles.doubts}>
-          {describeDoubts(confidence, line).map((doubt) => (
-            <li key={doubt}>{doubt}</li>
+          {describeDoubts(confidence, line).map((doubt, index) => (
+            <li key={index}>{doubt}</li>
           ))}
         </ul>
       </td>

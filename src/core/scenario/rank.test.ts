@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { LineModel } from '../model/line.ts'
-import { rankScenarios } from './rank.ts'
+import { fingerprint } from '../model/fingerprint.ts'
+import { rank, rankScenarios, tryScenarios } from './rank.ts'
 import type { Scenario } from './scenario.ts'
 
 /** Never short of material or orders: b sets the pace at 20 s a piece, with exponential times all round. */
@@ -91,8 +92,26 @@ describe('rankScenarios', () => {
     expect(ranking.scenarios.find((each) => each.scenario === slowerB)!.bottleneck).toBe('b')
   })
 
-  it('names the seed, the replications and the duration it was made with', () => {
+  it('names the model, the seed, the replications and the duration it was made with', () => {
+    expect(ranking.model).toBe(fingerprint(line))
     expect(ranking.prediction).toEqual({ seed: 1, replications: 10, durationSeconds: 20_000 })
+  })
+
+  it('says whether the bottleneck moved, by which process it is and not by what it is called', () => {
+    const moved = (scenario: Scenario) => ranking.scenarios.find((each) => each.scenario === scenario)!.bottleneckMoved
+    expect(moved(muchFasterB)).toBe(true)
+    expect(moved(slowerB)).toBe(false)
+    expect(moved(nothing)).toBe(false)
+  })
+
+  it('reads a ranking on any measure from the same trials, without simulating again', () => {
+    const trials = tryScenarios(line, [slowerB, fasterB, nothing, muchFasterB], options)
+    expect(rank(trials, 'throughput')).toEqual(ranking)
+    const byStock = rank(trials, 'stock')
+    expect(byStock.measure).toBe('stock')
+    expect(byStock.scenarios.map((each) => each.measures)).toEqual(
+      expect.arrayContaining(ranking.scenarios.map((each) => each.measures)),
+    )
   })
 
   it('is the same ranking for the same seed', () => {
