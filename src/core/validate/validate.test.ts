@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ALL_EFFECTS, type FloorEffects } from '../floor/hidden.ts'
 import { recordShift } from '../floor/record.ts'
+import { fingerprint } from '../model/fingerprint.ts'
 import { sampleLine } from '../model/sample.ts'
 import type { Run } from '../run/run.ts'
 import { excess } from './compare.ts'
@@ -38,7 +39,14 @@ describe('validate, with everything on the floor being something the model can e
   it('says what it was fitted to, tried against and predicted with', () => {
     const [validation] = tried
     expect(validation!.calibratedOn.map((origin) => origin.seed)).toEqual([1, 2, 3, 4, 5])
-    expect(validation!.against).toEqual({ line: 'Bracket line', source: 'floor', seed: 101, durationSeconds: 27_000 })
+    expect(validation!.against).toEqual({
+      line: 'Bracket line',
+      model: fingerprint(line),
+      source: 'floor',
+      seed: 101,
+      durationSeconds: 27_000,
+      conditions: { noise: true, drift: true, sharedOperator: false },
+    })
     expect(validation!.prediction).toEqual({ seed: 1, replications: 30, durationSeconds: 27_000 })
   })
 })

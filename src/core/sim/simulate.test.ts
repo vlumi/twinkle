@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Distribution } from '../model/distribution.ts'
+import { fingerprint } from '../model/fingerprint.ts'
 import type { LineModel, Process } from '../model/line.ts'
 import { nominalNumbers } from '../model/nominal.ts'
 import { sampleLine } from '../model/sample.ts'
@@ -18,6 +19,7 @@ function process(id: string, cycleTime: Distribution, capacity?: number): Proces
 function saturatedLine(processes: Process[]): LineModel {
   processes[0]!.inbound.capacity = 5
   return {
+    schemaVersion: 1,
     name: 'Test line',
     shiftSeconds: 28_800,
     supplier: { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 1 }, deliveryQuantity: 5 },
@@ -47,7 +49,13 @@ describe('simulate', () => {
 
   it('names where the run came from', () => {
     const run = simulate(sampleLine(), { seed: 11, durationSeconds: 100 })
-    expect(run).toMatchObject({ line: 'Bracket line', source: 'simulation', seed: 11, durationSeconds: 100 })
+    expect(run).toMatchObject({
+      line: 'Bracket line',
+      model: fingerprint(sampleLine()),
+      source: 'simulation',
+      seed: 11,
+      durationSeconds: 100,
+    })
   })
 
   it('writes its events in time order, within the duration', () => {
@@ -139,7 +147,10 @@ describe('simulate', () => {
     const line = sampleLine()
     const { events } = simulate(line, { seed: 5, durationSeconds: 27_000 })
     const entered = count(events, 'counted') + count(events, 'arrived')
-    const report = measure({ line: line.name, source: 'simulation', seed: 5, durationSeconds: 27_000, events }, line)
+    const report = measure(
+      { line: line.name, model: 'any', source: 'simulation', seed: 5, durationSeconds: 27_000, events },
+      line,
+    )
 
     const waiting = [...report.processes.map((each) => each.inbound), report.finishedGoods]
     const inBuffers = waiting.reduce((total, buffer) => total + buffer.stock.series.at(-1)!, 0)

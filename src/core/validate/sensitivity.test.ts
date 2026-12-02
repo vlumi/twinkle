@@ -5,6 +5,7 @@ import { sensitivities, weight } from './sensitivity.ts'
 
 /** Never short of material or orders: process b, at 20 s a piece, sets the pace. */
 const line: LineModel = {
+  schemaVersion: 1,
   name: 'Test line',
   shiftSeconds: 10_000,
   supplier: { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 1 }, deliveryQuantity: 5 },

@@ -19,13 +19,23 @@ export type LineEvent =
 export type RunSource = 'simulation' | 'floor'
 
 export interface RunOrigin {
+  /** The name of the line, for people. */
   line: string
+  /** The fingerprint of the model the run is a run of: what a simulation simulated, what a floor shift is measured against. */
+  model: string
   source: RunSource
   seed: number
   durationSeconds: number
+  /** Whatever else it takes to make the run again, such as the effects the floor had switched on. */
+  conditions?: Record<string, boolean>
 }
 
 export interface Run extends RunOrigin {
   /** In time order. */
   events: LineEvent[]
+}
+
+export function originOf(run: Run): RunOrigin {
+  const { events: _events, ...origin } = run
+  return origin
 }

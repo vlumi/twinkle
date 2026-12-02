@@ -3,7 +3,7 @@ import type { LineModel } from '../model/line.ts'
 import type { BufferReport, ProcessReport, Report, TimeShares } from './report.ts'
 import { sum } from '../stats/moments.ts'
 import { CUSTOMER } from '../model/places.ts'
-import type { LineEvent, Run } from './run.ts'
+import { originOf, type LineEvent, type Run } from './run.ts'
 import { Mean, ProcessTime, StockLevel } from './tally.ts'
 
 export interface MeasureOptions {
@@ -57,10 +57,7 @@ export function measure(run: Run, model: LineModel, options: MeasureOptions = {}
   const waitingSeconds = sum(processes.map((process) => process.inbound.waitingSeconds))
 
   return {
-    line: run.line,
-    source: run.source,
-    seed: run.seed,
-    durationSeconds: run.durationSeconds,
+    ...originOf(run),
     throughputPerShift: (processes.at(-1)!.completed * model.shiftSeconds) / run.durationSeconds,
     leadTimeSeconds: waitingSeconds + finishedGoodsReport.waitingSeconds + valueAddedSeconds,
     valueAddedSeconds,

@@ -4,7 +4,7 @@ import type { LineEvent, Run } from '../run/run.ts'
 import { observe } from './observe.ts'
 
 function runOf(events: LineEvent[], durationSeconds = 100): Run {
-  return { line: 'Bracket line', source: 'floor', seed: 1, durationSeconds, events }
+  return { line: 'Bracket line', model: 'any', source: 'floor', seed: 1, durationSeconds, events }
 }
 
 const line = sampleLine()

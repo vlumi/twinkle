@@ -5,6 +5,7 @@ import type { Scenario } from './scenario.ts'
 
 /** Never short of material or orders: b sets the pace at 20 s a piece, with exponential times all round. */
 const line: LineModel = {
+  schemaVersion: 1,
   name: 'Test line',
   shiftSeconds: 10_000,
   supplier: { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 1 }, deliveryQuantity: 5 },

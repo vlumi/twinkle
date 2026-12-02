@@ -1,3 +1,4 @@
+import { fingerprint } from '../model/fingerprint.ts'
 import type { LineModel } from '../model/line.ts'
 import type { Run } from '../run/run.ts'
 import { derivedSeed } from '../sim/random.ts'
@@ -24,5 +25,12 @@ export function recordShift(nominal: LineModel, options: ShiftOptions): Run {
       sharedOperators: hidden.sharedOperator ? [hidden.sharedOperator] : [],
     },
   })
-  return { ...run, line: nominal.name, source: 'floor', seed: options.seed }
+  return {
+    ...run,
+    line: nominal.name,
+    model: fingerprint(nominal),
+    source: 'floor',
+    seed: options.seed,
+    conditions: { ...options.effects },
+  }
 }

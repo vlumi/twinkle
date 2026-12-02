@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { fingerprint } from '../model/fingerprint.ts'
 import { sampleLine } from '../model/sample.ts'
 import type { LineEvent, Run } from '../run/run.ts'
 import { derivedSeed } from '../sim/random.ts'
@@ -47,6 +48,13 @@ const shift = recordShift(line, { seed: 1, effects: ALL_EFFECTS })
 describe('a shift on the floor', () => {
   it('is a run of the nominal line, one shift long', () => {
     expect(shift).toMatchObject({ line: 'Bracket line', source: 'floor', seed: 1, durationSeconds: 27_000 })
+  })
+
+  it('is measured against the nominal model, not the hidden one, and says what the floor had switched on', () => {
+    expect(shift.model).toBe(fingerprint(line))
+    expect(shift.conditions).toEqual({ noise: true, drift: true, sharedOperator: true })
+    const quiet = recordShift(line, { seed: 1, effects: { ...ALL_EFFECTS, sharedOperator: false } })
+    expect(quiet.conditions).toEqual({ noise: true, drift: true, sharedOperator: false })
   })
 
   it('is the same shift for the same seed, and another for another', () => {

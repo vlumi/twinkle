@@ -6,6 +6,7 @@ import { compare, excess } from './compare.ts'
 
 /** One process, takt 60 s. */
 const line: LineModel = {
+  schemaVersion: 1,
   name: 'Test line',
   shiftSeconds: 6000,
   supplier: { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 60 }, deliveryQuantity: 1 },
@@ -31,6 +32,7 @@ function report(numbers: Numbers = {}): Report {
   const idle = numbers.idle ?? 0.5
   return {
     line: 'Test line',
+    model: 'abc',
     source: 'simulation',
     seed: 1,
     durationSeconds: 6000,
