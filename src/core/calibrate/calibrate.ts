@@ -34,7 +34,8 @@ export function calibrate(nominal: LineModel, runs: Run[]): Calibration {
   const calibratedBuffer = (buffer: Buffer, where: string): Buffer => {
     const counts = observations.stockCounts.get(where)!
     if (counts.length === 0) return buffer
-    const stock = Math.round(average(counts))
+    const counted = Math.round(average(counts))
+    const stock = Math.min(counted, buffer.capacity ?? counted)
     differences.push({
       where,
       parameter: 'stock',
@@ -42,7 +43,7 @@ export function calibrate(nominal: LineModel, runs: Run[]): Calibration {
       calibrated: stock,
       samples: counts.length,
     })
-    return { ...buffer, initialStock: Math.min(stock, buffer.capacity ?? stock) }
+    return { ...buffer, initialStock: stock }
   }
 
   const calibratedProcess = (process: Process): Process => {

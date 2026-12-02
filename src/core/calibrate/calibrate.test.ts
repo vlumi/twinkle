@@ -123,6 +123,16 @@ describe('calibrate, on shifts from the floor', () => {
     })
   })
 
+  it('keeps the nominal stock when the runs carry no stock count', () => {
+    const run = simulate(sampleLine(), { seed: 1, durationSeconds: 2000 })
+    const uncounted = { ...run, events: run.events.filter((event) => event.kind !== 'counted') }
+
+    const { model, differences } = calibrate(sampleLine(), [uncounted])
+
+    expect(model.processes.map((process) => process.inbound.initialStock)).toEqual([90, 30, 25, 20, 10])
+    expect(differences.filter((each) => each.parameter === 'stock')).toEqual([])
+  })
+
   it('keeps the nominal failures of a process that never failed in the runs', () => {
     const quiet = simulate(sampleLine(), { seed: 1, durationSeconds: 60 })
     const { model } = calibrate(sampleLine(), [quiet])

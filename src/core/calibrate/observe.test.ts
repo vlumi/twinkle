@@ -64,6 +64,39 @@ describe('observe', () => {
     expect(welding.upSeconds).toBe(200)
   })
 
+  it('takes nothing from a cycle, changeover or repair that was under way when the run began', () => {
+    const before = runOf([{ at: 90, kind: 'down', process: 'welding' }])
+    const after = runOf([
+      { at: 10, kind: 'up', process: 'welding' },
+      { at: 20, kind: 'finished', process: 'welding', item: 1 },
+      { at: 30, kind: 'changeoverFinished', process: 'welding' },
+    ])
+
+    const welding = observe([before, after], line).processes.get('welding')!
+
+    expect(welding).toMatchObject({ cycles: [], changeovers: [], repairs: [], failures: 1 })
+  })
+
+  it('has no stock count for a run that carries none', () => {
+    const counted = runOf([{ at: 0, kind: 'counted', item: 1, variant: 'left', before: 'customer' }])
+    const uncounted = runOf([{ at: 5, kind: 'down', process: 'welding' }])
+
+    const { stockCounts } = observe([uncounted, counted], line)
+
+    expect(stockCounts.get('customer')).toEqual([1])
+    expect(stockCounts.get('welding')).toEqual([0])
+  })
+
+  it.each<[string, Run]>([
+    ['a process the line does not have', runOf([{ at: 0, kind: 'down', process: 'plating' }])],
+    [
+      'stock in a place the line does not have',
+      runOf([{ at: 0, kind: 'counted', item: 1, variant: 'left', before: 'plating' }]),
+    ],
+  ])('rejects a run that mentions %s', (_case, run) => {
+    expect(() => observe([run], line)).toThrow('the run mentions "plating", which the line does not have')
+  })
+
   it('counts the stock found at the start of each run', () => {
     const first = runOf([
       { at: 0, kind: 'counted', item: 1, variant: 'left', before: 'customer' },
