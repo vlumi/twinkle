@@ -78,9 +78,9 @@
   font-weight: 600;
 }
 
+/* One above the other: process under process is what makes two maps comparable, and half the width is too little to read either. */
 .pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 68rem), 1fr));
   gap: 1.5rem;
 }
 

@@ -1,3 +1,7 @@
+.scroll {
+  overflow-x: auto;
+}
+
 .map {
   display: block;
   width: 100%;

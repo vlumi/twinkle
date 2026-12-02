@@ -18,7 +18,7 @@ export function Inventory({ center, label, capacity, columns }: InventoryProps) 
   const top = FLOW_Y - HEIGHT / 2
   const bottom = FLOW_Y + HEIGHT / 2
   return (
-    <g aria-label={label}>
+    <g role="group" aria-label={label}>
       <path
         className={styles.triangle}
         d={`M${center} ${top} L${center + HALF_WIDTH} ${bottom} L${center - HALF_WIDTH} ${bottom} Z`}
@@ -27,7 +27,15 @@ export function Inventory({ center, label, capacity, columns }: InventoryProps) 
         I
       </text>
       {columns.map(({ source, buffer }, index) => (
-        <text key={source} className={styles[source]} x={center} y={bottom + 17 + index * 15} textAnchor="middle">
+        <text
+          key={source}
+          className={styles[source]}
+          x={center}
+          y={bottom + 17 + index * 15}
+          textAnchor="middle"
+          aria-label={`${source}: ${formatPieces(buffer.stock)}`}
+        >
+          <title>{source}</title>
           {formatPieces(buffer.stock)}
         </text>
       ))}

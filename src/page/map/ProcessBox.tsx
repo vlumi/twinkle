@@ -42,7 +42,7 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
   const isPrimaryBottleneck = columns.at(-1)!.isBottleneck
 
   return (
-    <g aria-label={process.name}>
+    <g role="group" aria-label={process.name}>
       <rect
         className={`${styles.outline} ${isPrimaryBottleneck ? styles.bottleneck : ''}`}
         x={left}
