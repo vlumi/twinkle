@@ -7,8 +7,13 @@ export function Sources({ reports }: { reports: Report[] }) {
     <p className="sources">
       {reports.map((report) => (
         <span key={report.source}>
-          {report.source === 'floor' ? 'Measured' : 'Simulated'}: {report.line}, seed {report.seed},{' '}
-          {formatDuration(report.durationSeconds)}.
+          <span>
+            {report.source === 'floor' ? 'Measured' : 'Simulated'}: {report.line}, seed {report.seed},{' '}
+            {formatDuration(report.durationSeconds)}.
+          </span>{' '}
+          <code title="The fingerprint of the model: the same line with other numbers has another">
+            model {report.model.slice(0, 7)}
+          </code>
         </span>
       ))}
     </p>

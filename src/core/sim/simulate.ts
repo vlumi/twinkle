@@ -1,3 +1,4 @@
+import { fingerprint } from '../model/fingerprint.ts'
 import type { LineModel } from '../model/line.ts'
 import { batchSequence } from '../model/schedule.ts'
 import { CUSTOMER } from '../model/places.ts'
@@ -28,6 +29,7 @@ export function simulate(model: LineModel, options: SimulationOptions): Run {
   const simulation = new LineSimulation(model, options.seed, options.disturbances)
   return {
     line: model.name,
+    model: fingerprint(model),
     source: 'simulation',
     seed: options.seed,
     durationSeconds: options.durationSeconds,

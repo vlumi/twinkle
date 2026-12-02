@@ -4,7 +4,7 @@ import { InputError } from '../input-error.ts'
 import type { Buffer, LineModel } from '../model/line.ts'
 import { CUSTOMER } from '../model/places.ts'
 import { measure } from '../run/measure.ts'
-import type { Run, RunOrigin } from '../run/run.ts'
+import { originOf, type Run, type RunOrigin } from '../run/run.ts'
 import { replicate } from '../sim/replicate.ts'
 import { average } from '../stats/moments.ts'
 import { compare, excess, type Comparison, type Comparisons } from './compare.ts'
@@ -86,17 +86,13 @@ function startingFrom(model: LineModel, run: Run): LineModel {
 /** Runs of one origin with the same events to the last are one run, however many times it was read. */
 function isSameRun(a: Run, b: Run): boolean {
   return (
+    a.model === b.model &&
     a.source === b.source &&
     a.seed === b.seed &&
     a.durationSeconds === b.durationSeconds &&
     a.events.length === b.events.length &&
     JSON.stringify(a.events.at(-1)) === JSON.stringify(b.events.at(-1))
   )
-}
-
-function originOf(run: Run): RunOrigin {
-  const { line, source, seed, durationSeconds } = run
-  return { line, source, seed, durationSeconds }
 }
 
 function all(comparisons: Comparisons): Comparison[] {

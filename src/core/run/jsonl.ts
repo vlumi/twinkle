@@ -1,5 +1,5 @@
 import { InputError } from '../input-error.ts'
-import type { LineEvent, Run, RunOrigin } from './run.ts'
+import { originOf, type LineEvent, type Run, type RunOrigin } from './run.ts'
 
 type FieldType = 'number' | 'string'
 
@@ -21,10 +21,13 @@ const FIELDS: {
 
 const LARGEST_SEED = 2 ** 32 - 1
 
+/** The version of this format, on the first line of every run written. */
+export const RUN_SCHEMA_VERSION = 1
+
 /** A run as lines of JSON: its origin on the first line, then one event per line. */
 export function toJsonl(run: Run): string {
-  const { events, ...origin } = run
-  return [origin, ...events].map((line) => JSON.stringify(line)).join('\n') + '\n'
+  const header = { schemaVersion: RUN_SCHEMA_VERSION, ...originOf(run) }
+  return [header, ...run.events].map((line) => JSON.stringify(line)).join('\n') + '\n'
 }
 
 /**
@@ -60,9 +63,17 @@ function parse(line: string, number: number): Record<string, unknown> {
 }
 
 function readOrigin(value: Record<string, unknown>): RunOrigin {
-  const { line, source, seed, durationSeconds } = value
+  const { schemaVersion, line, model, source, seed, durationSeconds, conditions } = value
+  if (typeof schemaVersion === 'number' && schemaVersion !== RUN_SCHEMA_VERSION) {
+    throw new InputError(
+      `line 1: this is version ${schemaVersion} of the format, and only version ${RUN_SCHEMA_VERSION} is read`,
+    )
+  }
   const valid =
+    schemaVersion === RUN_SCHEMA_VERSION &&
     typeof line === 'string' &&
+    typeof model === 'string' &&
+    (conditions === undefined || isConditions(conditions)) &&
     (source === 'simulation' || source === 'floor') &&
     typeof seed === 'number' &&
     Number.isInteger(seed) &&
@@ -72,9 +83,20 @@ function readOrigin(value: Record<string, unknown>): RunOrigin {
     Number.isFinite(durationSeconds) &&
     durationSeconds > 0
   if (!valid) {
-    throw new InputError('line 1 does not say where the run came from: line, source, seed, durationSeconds')
+    throw new InputError(
+      'line 1 does not say where the run came from: schemaVersion, line, model, source, seed, durationSeconds',
+    )
   }
-  return { line, source, seed, durationSeconds }
+  return { line, model, source, seed, durationSeconds, ...(conditions !== undefined && { conditions }) }
+}
+
+function isConditions(value: unknown): value is Record<string, boolean> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((condition) => typeof condition === 'boolean')
+  )
 }
 
 function readEvent(value: Record<string, unknown>, number: number): LineEvent {

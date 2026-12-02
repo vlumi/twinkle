@@ -4,6 +4,7 @@ import type { Run } from './run.ts'
 
 const run: Run = {
   line: 'Test line',
+  model: 'abc123',
   source: 'floor',
   seed: 7,
   durationSeconds: 100,
@@ -16,7 +17,7 @@ const run: Run = {
 describe('a run as JSONL', () => {
   it('puts the origin on the first line and an event on each line after it', () => {
     expect(toJsonl(run)).toBe(
-      '{"line":"Test line","source":"floor","seed":7,"durationSeconds":100}\n' +
+      '{"schemaVersion":1,"line":"Test line","model":"abc123","source":"floor","seed":7,"durationSeconds":100}\n' +
         '{"at":0,"kind":"arrived","item":1,"variant":"v"}\n' +
         '{"at":2.5,"kind":"started","process":"a","item":1}\n',
     )
@@ -24,6 +25,11 @@ describe('a run as JSONL', () => {
 
   it('reads back what it wrote', () => {
     expect(fromJsonl(toJsonl(run))).toEqual(run)
+  })
+
+  it('keeps the conditions a run was made under', () => {
+    const made = { ...run, conditions: { noise: true, drift: false } }
+    expect(fromJsonl(toJsonl(made))).toEqual(made)
   })
 
   it('rejects an empty file', () => {
@@ -71,8 +77,19 @@ describe('a run as JSONL', () => {
     ['a seed beyond the range of seeds', { seed: 2 ** 32 }],
     ['a duration that never ends', { durationSeconds: Number.MAX_VALUE * 10 }],
     ['an unknown source', { source: 'rumor' }],
+    ['no model', { model: undefined }],
+    ['another version of the format', { schemaVersion: 2 }],
+    ['conditions that are not switches', { conditions: { noise: 'a little' } }],
   ])('rejects an origin with %s', (_case, change) => {
-    const origin = JSON.stringify({ line: 'Test line', source: 'floor', seed: 7, durationSeconds: 100, ...change })
+    const origin = JSON.stringify({
+      schemaVersion: 1,
+      line: 'Test line',
+      model: 'abc123',
+      source: 'floor',
+      seed: 7,
+      durationSeconds: 100,
+      ...change,
+    })
     expect(() => fromJsonl(origin.replace('null', '1e999') + '\n')).toThrow('line 1')
   })
 

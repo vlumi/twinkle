@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ALL_EFFECTS, type FloorEffects } from '../../core/floor/hidden.ts'
 import { recordShift } from '../../core/floor/record.ts'
 import { nominalMapNumbers, reportMapNumbers, type MapNumbers } from '../../core/map/numbers.ts'
+import { fingerprint } from '../../core/model/fingerprint.ts'
 import type { LineModel } from '../../core/model/line.ts'
 import { parseLineModel } from '../../core/model/parse.ts'
 import { sampleLine } from '../../core/model/sample.ts'
@@ -154,6 +155,7 @@ export function useTwin(): Twin {
     try {
       const run = fromJsonl(text)
       if (run.line !== line.name) throw new Error(`it is a run of "${run.line}", not of "${line.name}"`)
+      if (run.model !== fingerprint(line)) throw new Error(`it is a run of another version of "${line.name}"`)
       measure(run, line)
       setProblem(undefined)
       setFloor({ kind: 'loaded', fileName, run })

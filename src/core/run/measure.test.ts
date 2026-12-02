@@ -5,6 +5,7 @@ import type { LineEvent, Run } from './run.ts'
 
 function lineOf(...ids: string[]): LineModel {
   return {
+    schemaVersion: 1,
     name: 'Test line',
     shiftSeconds: 100,
     supplier: { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 10 }, deliveryQuantity: 1 },
@@ -23,7 +24,7 @@ function lineOf(...ids: string[]): LineModel {
 }
 
 function runOf(events: LineEvent[]): Run {
-  return { line: 'Test line', source: 'simulation', seed: 1, durationSeconds: 100, events }
+  return { line: 'Test line', model: 'abc', source: 'simulation', seed: 1, durationSeconds: 100, events }
 }
 
 describe('measure, on a run of one process written out by hand', () => {
@@ -49,7 +50,13 @@ describe('measure, on a run of one process written out by hand', () => {
   const process = report.processes[0]!
 
   it('carries the origin of the run', () => {
-    expect(report).toMatchObject({ line: 'Test line', source: 'simulation', seed: 1, durationSeconds: 100 })
+    expect(report).toMatchObject({
+      line: 'Test line',
+      model: 'abc',
+      source: 'simulation',
+      seed: 1,
+      durationSeconds: 100,
+    })
   })
 
   it('measures the wait in front of the process', () => {
