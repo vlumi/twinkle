@@ -1,8 +1,8 @@
 import { calibrate } from '../core/calibrate/calibrate.ts'
 import { summarizeCalibration } from '../core/calibrate/summary.ts'
 import { parseLineModel } from '../core/model/parse.ts'
-import { inRuns, readLine, readRun, stem, UsageError, writeJson } from './files.ts'
-import { main } from './main.ts'
+import { inRuns, readLine, readRun, stem, writeJson } from './files.ts'
+import { main, UsageError } from './main.ts'
 
 main('npm run calibrate -- <line.json> <run.jsonl>...', () => {
   const [linePath, ...runPaths] = process.argv.slice(2)

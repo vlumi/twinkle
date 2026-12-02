@@ -2,8 +2,8 @@ import { parseArgs } from 'node:util'
 import { measure } from '../core/run/measure.ts'
 import { summarize } from '../core/run/summary.ts'
 import { simulate } from '../core/sim/simulate.ts'
-import { inRuns, readLine, stem, UsageError, writeJson, writeRun } from './files.ts'
-import { main, positiveNumber, seedNumber } from './main.ts'
+import { inRuns, readLine, stem, writeJson, writeRun } from './files.ts'
+import { main, positiveNumber, seedNumber, UsageError } from './main.ts'
 
 main('npm run sim -- <line.json> [--shifts 1] [--seed 1]', () => {
   const { values, positionals } = parseArgs({

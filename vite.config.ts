@@ -11,6 +11,10 @@ export default defineConfig({
       },
       {
         extends: true,
+        test: { name: 'cli', environment: 'node', include: ['src/cli/**/*.test.ts'] },
+      },
+      {
+        extends: true,
         test: {
           name: 'page',
           environment: 'jsdom',

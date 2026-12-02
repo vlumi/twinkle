@@ -55,10 +55,10 @@ describe('Clock', () => {
     expect(seen).toEqual([10, 20])
   })
 
-  it('does not run a cancelled action', () => {
+  it('does not run a canceled action', () => {
     const clock = new Clock()
     const seen: string[] = []
-    const timer = clock.after(5, () => seen.push('cancelled'))
+    const timer = clock.after(5, () => seen.push('canceled'))
     clock.after(6, () => seen.push('kept'))
     timer.cancel()
 

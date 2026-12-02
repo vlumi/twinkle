@@ -2,8 +2,8 @@ import { parseArgs } from 'node:util'
 import { sensitivities } from '../core/validate/sensitivity.ts'
 import { summarizeValidation } from '../core/validate/summary.ts'
 import { validate } from '../core/validate/validate.ts'
-import { inRuns, readLine, readRun, stem, UsageError, writeJson } from './files.ts'
-import { main, positiveInteger, seedNumber } from './main.ts'
+import { inRuns, readLine, readRun, stem, writeJson } from './files.ts'
+import { main, positiveInteger, seedNumber, UsageError } from './main.ts'
 
 const usage =
   'npm run validate -- <line.json> <run to calibrate on.jsonl>... <unseen run.jsonl> [--replications 50] [--seed 1]'
