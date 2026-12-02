@@ -73,12 +73,17 @@
   stroke-width: 2.5;
 }
 
-.bottleneckTag {
+.bottleneckTag,
+.formerBottleneckTag {
   fill: var(--alert);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.formerBottleneckTag {
+  fill: var(--muted);
 }
 
 .nominal {
@@ -91,4 +96,12 @@
 
 .measured {
   fill: var(--measured);
+}
+
+.before {
+  fill: var(--muted);
+}
+
+.after {
+  fill: var(--simulated);
 }

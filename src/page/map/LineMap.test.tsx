@@ -5,6 +5,7 @@ import { sampleLine } from '../../core/model/sample.ts'
 import { measure } from '../../core/run/measure.ts'
 import { simulate } from '../../core/sim/simulate.ts'
 import { CONTROL, ICON, layoutOf } from './layout.ts'
+import { sourceColumn } from './column.ts'
 import { LineMap } from './LineMap.tsx'
 
 const line = sampleLine()
@@ -12,12 +13,12 @@ const nominal = nominalMapNumbers(line)
 
 describe('the map, with nominal numbers', () => {
   it('is a group named after the line, whose parts can be reached', () => {
-    render(<LineMap model={line} columns={[nominal]} />)
+    render(<LineMap model={line} columns={[nominal].map(sourceColumn)} />)
     expect(screen.getByRole('group', { name: 'Value stream map of Bracket line' })).toBeInTheDocument()
   })
 
   it('draws the supplier, the customer and production control with what flows between them', () => {
-    render(<LineMap model={line} columns={[nominal]} />)
+    render(<LineMap model={line} columns={[nominal].map(sourceColumn)} />)
     expect(screen.getByText('Steel service center')).toBeInTheDocument()
     expect(screen.getByText('64 every 1 h')).toBeInTheDocument()
     expect(screen.getByText('Assembly plant')).toBeInTheDocument()
@@ -26,7 +27,7 @@ describe('the map, with nominal numbers', () => {
   })
 
   it('draws a box for every process, with its data box', () => {
-    render(<LineMap model={line} columns={[nominal]} />)
+    render(<LineMap model={line} columns={[nominal].map(sourceColumn)} />)
     const painting = within(screen.getByLabelText('Painting'))
     expect(painting.getByText('1 operator')).toBeInTheDocument()
     expect(painting.getByText('42 s')).toBeInTheDocument()
@@ -37,12 +38,12 @@ describe('the map, with nominal numbers', () => {
   })
 
   it('shows a dash for the changeover of a process that has none', () => {
-    render(<LineMap model={line} columns={[nominal]} />)
+    render(<LineMap model={line} columns={[nominal].map(sourceColumn)} />)
     expect(within(screen.getByLabelText('Welding')).getByText('–')).toBeInTheDocument()
   })
 
   it('draws the stock in front of every process and the customer, with the room there is for it', () => {
-    render(<LineMap model={line} columns={[nominal]} />)
+    render(<LineMap model={line} columns={[nominal].map(sourceColumn)} />)
     const beforePainting = within(screen.getByLabelText('Stock in front of Painting'))
     expect(beforePainting.getByText('25')).toBeInTheDocument()
     expect(beforePainting.getByText('max 60')).toBeInTheDocument()
@@ -50,13 +51,13 @@ describe('the map, with nominal numbers', () => {
   })
 
   it('marks the bottleneck', () => {
-    render(<LineMap model={line} columns={[nominal]} />)
+    render(<LineMap model={line} columns={[nominal].map(sourceColumn)} />)
     expect(within(screen.getByLabelText('Painting')).getByText('bottleneck')).toBeInTheDocument()
     expect(within(screen.getByLabelText('Welding')).queryByText('bottleneck')).not.toBeInTheDocument()
   })
 
   it('draws the timeline with the wait in each buffer and the totals', () => {
-    render(<LineMap model={line} columns={[nominal]} />)
+    render(<LineMap model={line} columns={[nominal].map(sourceColumn)} />)
     const timeline = within(screen.getByLabelText(/^Timeline/))
     expect(timeline.getByText('23.4 min')).toBeInTheDocument()
     const totals = within(screen.getByLabelText('Totals'))
@@ -82,7 +83,7 @@ describe('the map of a line of one process', () => {
   })
 
   it('is drawn', () => {
-    render(<LineMap model={short} columns={[nominalMapNumbers(short)]} />)
+    render(<LineMap model={short} columns={[nominalMapNumbers(short)].map(sourceColumn)} />)
     expect(screen.getByRole('group', { name: 'Stamping' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Finished goods' })).toBeInTheDocument()
   })
@@ -91,7 +92,7 @@ describe('the map of a line of one process', () => {
 describe('the map, to someone who cannot see it', () => {
   it('offers every part by name and says which source each stock figure is from', () => {
     const simulated = reportMapNumbers(measure(simulate(line, { seed: 1, durationSeconds: 27_000 }), line))
-    render(<LineMap model={line} columns={[nominal, simulated]} />)
+    render(<LineMap model={line} columns={[nominal, simulated].map(sourceColumn)} />)
 
     for (const name of ['Production control', 'Painting', 'Stock in front of Painting', 'Finished goods', 'Totals']) {
       expect(screen.getByRole('group', { name })).toBeInTheDocument()
@@ -107,7 +108,7 @@ describe('the map, with a second set of numbers', () => {
   const simulated = reportMapNumbers(measure(simulate(line, { seed: 1, durationSeconds: 27_000 }), line))
 
   it('shows both in every data box, and both in the totals', () => {
-    render(<LineMap model={line} columns={[nominal, simulated]} />)
+    render(<LineMap model={line} columns={[nominal, simulated].map(sourceColumn)} />)
     const painting = within(screen.getByLabelText('Painting'))
     expect(painting.getByText('nom')).toBeInTheDocument()
     expect(painting.getByText('sim')).toBeInTheDocument()
@@ -123,7 +124,7 @@ describe('the map, with a second set of numbers', () => {
     doctored.finishedGoods = { stock: 5.55, waitingSeconds: 8880 }
     Object.assign(doctored, { leadTimeSeconds: 7200, valueAddedSeconds: 99, throughputPerShift: 123.4 })
     doctored.bottleneck = 'welding'
-    render(<LineMap model={line} columns={[doctored]} />)
+    render(<LineMap model={line} columns={[doctored].map(sourceColumn)} />)
 
     const painting = within(screen.getByLabelText('Painting'))
     for (const text of ['77 s', '5.5 min', '61 %', '72 %']) expect(painting.getByText(text)).toBeInTheDocument()

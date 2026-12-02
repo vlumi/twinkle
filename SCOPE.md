@@ -19,7 +19,7 @@ The question twinkle exists to answer is the one that sets off the alarm: when a
 - **The floor.** A fake shop floor that emits timestamped events (item started, item finished, machine down, machine up, changeover) from a hidden true line that differs from the nominal model: noise, drift over the shift, and at least one effect the model does not have, such as an operator shared between two processes or material arriving late. Events are written as JSONL runs. The feed is a seam: the fake floor is its first implementation, an import of someone's real event log the second.
 - **Calibration.** From a run's events, estimate each process's cycle time distribution, availability and changeover, and produce a calibrated model next to the nominal one, with the differences shown.
 - **Validation.** Calibrate on run A, simulate, compare against run B that the model never saw: lead time, WIP, throughput, with an error score. Sensitivity analysis says which parameters the answer actually hinges on. The report is honest about where the twin is trustworthy and where it is fiction.
-- **The view.** A page that draws the map in the usual notation (process boxes with their data boxes, inventory triangles, the customer and the supplier, information flow arrows, the timeline ladder of waiting and value-added time at the bottom) with nominal, simulated and measured numbers on it. What-if: change a parameter, rerun, see the two maps side by side and the bottleneck move.
+- **The view.** A page that draws the map in the usual notation (process boxes with their data boxes, inventory triangles, the customer and the supplier, information flow arrows, the timeline ladder of waiting and value-added time at the bottom) with nominal, simulated and measured numbers on it. What-if: change a parameter, rerun, see the numbers before and after side by side on one map, and the bottleneck move.
 
 ## Not built
 
@@ -64,7 +64,7 @@ Calibrate on one run, simulate, compare with another run: the error score, the s
 
 ### M6 — The view (done 2026-12-01)
 
-The map in the standard notation with nominal, simulated and measured numbers, the timeline ladder, and what-if with two maps side by side. The page loads a line and a run, and can run the simulator in the browser.
+The map in the standard notation with nominal, simulated and measured numbers, the timeline ladder, and what-if with the numbers before and after side by side on one map. The page loads a line and a run, and can run the simulator in the browser.
 
 ### M7 — Scenarios (done 2026-12-01)
 
