@@ -58,6 +58,13 @@ describe('parseLineModel', () => {
     expect(issuesOf(line)).toEqual([{ path: 'processes[1].id', message: 'duplicate id "stamping"' }])
   })
 
+  it.each(['customer', 'line'])('rejects a process that takes the reserved id "%s"', (id) => {
+    const line = sampleWith((line) => (line.processes[4]!.id = id))
+    expect(issuesOf(line)).toEqual([
+      { path: 'processes[4].id', message: `"${id}" is reserved, a process needs another id` },
+    ])
+  })
+
   it('rejects stock above the capacity of its buffer', () => {
     const line = sampleWith((line) => (line.finishedGoods.initialStock = 201))
     expect(issuesOf(line)).toEqual([{ path: 'finishedGoods.initialStock', message: 'exceeds the capacity of 200' }])

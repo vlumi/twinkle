@@ -1,5 +1,5 @@
 import type { LineModel } from '../model/line.ts'
-import { CUSTOMER } from '../run/run.ts'
+import { CUSTOMER } from '../model/places.ts'
 import { formatDuration } from '../text/duration.ts'
 import { signedPercent, table } from '../text/table.ts'
 import type { Calibration, Difference } from './calibrate.ts'

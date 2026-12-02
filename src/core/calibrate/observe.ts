@@ -1,5 +1,6 @@
 import type { LineModel } from '../model/line.ts'
-import { CUSTOMER, type LineEvent, type Run } from '../run/run.ts'
+import { CUSTOMER } from '../model/places.ts'
+import type { LineEvent, Run } from '../run/run.ts'
 import { ProcessTime } from '../run/tally.ts'
 
 /** What runs show of a line, pooled: the raw material of calibration. */

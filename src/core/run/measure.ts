@@ -1,7 +1,8 @@
 import type { LineModel } from '../model/line.ts'
 import type { BufferReport, ProcessReport, Report, TimeShares } from './report.ts'
 import { sum } from '../stats/moments.ts'
-import { CUSTOMER, type LineEvent, type Run } from './run.ts'
+import { CUSTOMER } from '../model/places.ts'
+import type { LineEvent, Run } from './run.ts'
 import { Mean, ProcessTime, StockLevel } from './tally.ts'
 
 export interface MeasureOptions {

@@ -1,6 +1,6 @@
 import type { LineModel } from '../../core/model/line.ts'
-import { CUSTOMER } from '../../core/run/run.ts'
-import { LINE, type Unit } from '../../core/scenario/scenario.ts'
+import { CUSTOMER, LINE } from '../../core/model/places.ts'
+import type { Unit } from '../../core/scenario/scenario.ts'
 import { formatDuration } from '../../core/text/duration.ts'
 
 /** The name a person knows a target of change by. */
