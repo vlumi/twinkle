@@ -152,6 +152,7 @@ function readProcess(scope: Scope): Process {
     cycleTime: readDistribution(scope.child('cycleTime')),
     ...(scope.has('changeover') && { changeover: readDistribution(scope.child('changeover')) }),
     ...(scope.has('failures') && { failures: readFailures(scope.child('failures')) }),
+    ...(scope.has('machines') && { machines: scope.number('machines', 'positiveInteger') }),
     operators: scope.number('operators', 'nonNegativeInteger'),
   })
 }

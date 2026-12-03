@@ -35,7 +35,13 @@ export interface Process {
   changeover?: Distribution
   /** Absent: the process never breaks down. */
   failures?: Failures
+  /** Identical machines working in parallel off the one buffer, each with its own setup and its own breakdowns. Absent: one. */
+  machines?: number
   operators: number
+}
+
+export function machinesOf(process: Process): number {
+  return process.machines ?? 1
 }
 
 /** Breakdowns arrive on the clock, whether the process is running or idle. */

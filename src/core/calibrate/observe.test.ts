@@ -111,4 +111,29 @@ describe('observe', () => {
     expect(stockCounts.get('welding')).toEqual([1, 0])
     expect(stockCounts.get('painting')).toEqual([0, 0])
   })
+
+  it('pools what the machines of a process show, each timed on its own', () => {
+    const twoBooths = sampleLine()
+    twoBooths.processes[2]!.machines = 2
+    const run = runOf([
+      { at: 0, kind: 'started', process: 'painting', machine: 1, item: 1 },
+      { at: 10, kind: 'started', process: 'painting', machine: 2, item: 2 },
+      { at: 20, kind: 'down', process: 'painting', machine: 2 },
+      { at: 40, kind: 'finished', process: 'painting', machine: 1, item: 1 },
+      { at: 50, kind: 'up', process: 'painting', machine: 2 },
+      { at: 70, kind: 'finished', process: 'painting', machine: 2, item: 2 },
+    ])
+
+    const painting = observe([run], twoBooths).processes.get('painting')!
+
+    expect(painting.cycles).toEqual([40, 30])
+    expect(painting.repairs).toEqual([30])
+    expect(painting.failures).toBe(1)
+    expect(painting.upSeconds).toBe(100 + 70)
+  })
+
+  it('rejects a run that mentions a machine the process does not have', () => {
+    const run = runOf([{ at: 0, kind: 'down', process: 'painting', machine: 2 }])
+    expect(() => observe([run], line)).toThrow('machine 2 of "painting", which has 1')
+  })
 })

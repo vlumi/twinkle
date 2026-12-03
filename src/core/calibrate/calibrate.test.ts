@@ -147,3 +147,30 @@ describe('calibrate, on shifts from the floor', () => {
     expect(standardDeviation(assembly.cycleTime) / mean(assembly.cycleTime)).toBeCloseTo(8 / 44, 3)
   })
 })
+
+describe('calibrate, on a process with two machines', () => {
+  const twoBooths = (): LineModel => {
+    const line = sampleLine()
+    line.processes[2]!.machines = 2
+    return line
+  }
+  const truth = twoBooths()
+  truth.processes[2]!.cycleTime = { kind: 'lognormal', mean: 80, sd: 10 }
+  truth.processes[2]!.failures = {
+    timeBetween: { kind: 'exponential', mean: 3000 },
+    timeToRepair: { kind: 'lognormal', mean: 360, sd: 200 },
+  }
+
+  const run = simulate(truth, { seed: 3, durationSeconds: 27_000 * 60 })
+  const painting = calibrate(twoBooths(), [run]).model.processes[2]!
+
+  it('recovers the cycle time and the failures of one machine', () => {
+    expectClose(mean(painting.cycleTime), 80, 0.01)
+    expectClose(mean(painting.failures!.timeBetween), 3000, 0.1)
+    expectClose(mean(painting.failures!.timeToRepair), 360, 0.1)
+  })
+
+  it('leaves the number of machines as the model has it', () => {
+    expect(painting.machines).toBe(2)
+  })
+})

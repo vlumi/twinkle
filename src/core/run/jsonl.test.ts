@@ -97,4 +97,16 @@ describe('a run as JSONL', () => {
     const text = toJsonl(run) + 'oops\n'
     expect(() => fromJsonl(text)).toThrow('line 4 is not JSON')
   })
+
+  it('reads which machine of a process an event is from', () => {
+    const text = toJsonl(run) + '{"at":3,"kind":"down","process":"a","machine":2}\n'
+    expect(fromJsonl(text).events.at(-1)).toEqual({ at: 3, kind: 'down', process: 'a', machine: 2 })
+  })
+
+  it.each([
+    ['a machine that is not a number from 1', '{"at":3,"kind":"down","process":"a","machine":0}'],
+    ['a machine on an event that is not at a process', '{"at":3,"kind":"arrived","item":9,"variant":"v","machine":1}'],
+  ])('rejects %s', (_case, line) => {
+    expect(() => fromJsonl(toJsonl(run) + line + '\n')).toThrow('line 4: "machine"')
+  })
 })

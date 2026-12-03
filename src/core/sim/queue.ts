@@ -11,6 +11,13 @@ export class Queue<T> {
     return this.items[this.head]
   }
 
+  /** How many items at the front, one after the other, are of the kind asked for. */
+  leading(matches: (item: T) => boolean): number {
+    let count = 0
+    while (this.head + count < this.items.length && matches(this.items[this.head + count]!)) count++
+    return count
+  }
+
   push(item: T): void {
     this.items.push(item)
   }

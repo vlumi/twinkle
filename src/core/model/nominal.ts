@@ -1,6 +1,6 @@
 import { sum } from '../stats/moments.ts'
 import { mean } from './distribution.ts'
-import type { LineModel, Process } from './line.ts'
+import { machinesOf, type LineModel, type Process } from './line.ts'
 import { changeoverRate } from './schedule.ts'
 
 /** What the model says about the line before anything is simulated or measured. */
@@ -20,10 +20,10 @@ export interface ProcessNominal {
   /** How long the stock in front of the process lasts at the customer's pace. */
   waitingSeconds: number
   availability: number
-  /** Cycle time with the changeovers spread over the pieces and the downtime over the uptime. */
+  /** Cycle time of one machine, with the changeovers spread over the pieces and the downtime over the uptime. */
   effectiveCycleSeconds: number
   capacityPerShift: number
-  /** Effective cycle time against takt; above one the process cannot meet the demand. */
+  /** Effective cycle time, shared among the machines, against takt; above one the process cannot meet the demand. */
   utilization: number
 }
 
@@ -55,8 +55,8 @@ export function nominalNumbers(model: LineModel): NominalNumbers {
       waitingSeconds: process.inbound.initialStock * takt,
       availability: availability(process),
       effectiveCycleSeconds,
-      capacityPerShift: model.shiftSeconds / effectiveCycleSeconds,
-      utilization: effectiveCycleSeconds / takt,
+      capacityPerShift: (machinesOf(process) * model.shiftSeconds) / effectiveCycleSeconds,
+      utilization: effectiveCycleSeconds / machinesOf(process) / takt,
     }
   })
 

@@ -5,7 +5,10 @@ type FieldType = 'number' | 'string'
 
 /** What each kind of event has to carry besides its time. */
 const FIELDS: {
-  [Kind in LineEvent['kind']]: Record<Exclude<keyof Extract<LineEvent, { kind: Kind }>, 'at' | 'kind'>, FieldType>
+  [Kind in LineEvent['kind']]: Record<
+    Exclude<keyof Extract<LineEvent, { kind: Kind }>, 'at' | 'kind' | 'machine'>,
+    FieldType
+  >
 } = {
   counted: { item: 'number', variant: 'string', before: 'string' },
   arrived: { item: 'number', variant: 'string' },
@@ -111,6 +114,10 @@ function readEvent(value: Record<string, unknown>, number: number): LineEvent {
   for (const [field, type] of Object.entries(fields)) {
     if (typeof value[field] !== type)
       throw new InputError(`line ${number}: a ${kind} event needs "${field}", a ${type}`)
+  }
+  const { machine } = value
+  if (machine !== undefined && !('process' in fields && Number.isInteger(machine) && (machine as number) >= 1)) {
+    throw new InputError(`line ${number}: "machine" is the number of a machine of a process, counted from 1`)
   }
   return value as LineEvent
 }
