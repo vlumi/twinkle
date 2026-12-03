@@ -16,7 +16,7 @@ export function summarize(report: Report, model: LineModel): string {
     ['Lead time', formatDuration(report.leadTimeSeconds)],
     ['Value-added', `${formatDuration(report.valueAddedSeconds)} (${percent(valueAddedShare, 1)})`],
     ['Service', `${percent(report.service.fillRate, 1)} from stock, ${report.service.backlog} orders waiting`],
-    ['Bottleneck', report.bottleneck === null ? 'none stands out' : nameOf.get(report.bottleneck)!],
+    ['Bottleneck', report.bottleneck === null ? noBottleneck(report) : nameOf.get(report.bottleneck)!],
   ]
 
   const rows = [
@@ -40,6 +40,10 @@ export function summarize(report: Report, model: LineModel): string {
     '',
     ...table(rows, [1, 2, 3, 4, 5, 6, 7, 8]),
   ].join('\n')
+}
+
+function noBottleneck(report: Report): string {
+  return report.service.keepsUp ? 'none, the line keeps up with demand' : 'none stands out'
 }
 
 function bufferCells(buffer: BufferReport): string[] {

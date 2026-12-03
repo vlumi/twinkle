@@ -13,6 +13,9 @@ export interface MeasureOptions {
 /** Two processes whose occupied shares are closer than this are not told apart as bottlenecks. */
 const BOTTLENECK_MARGIN = 0.02
 
+/** A line keeps up with demand when the pieces it made fall short of the orders by less than this share. */
+const DEMAND_MARGIN = 0.02
+
 export function measure(run: Run, model: LineModel, options: MeasureOptions = {}): Report {
   const stockSampleSeconds = options.stockSampleSeconds ?? 300
   const stages = model.processes.map((process) => new Stage(process.id, stockSampleSeconds))
@@ -63,7 +66,7 @@ export function measure(run: Run, model: LineModel, options: MeasureOptions = {}
     valueAddedSeconds,
     processes,
     finishedGoods: finishedGoodsReport,
-    service: orders.report(),
+    service: orders.report(processes.at(-1)!.completed),
     bottleneck: bottleneck(processes),
     stockSampleSeconds,
   }
@@ -170,11 +173,12 @@ class Orders {
     this.placedAt.delete(order)
   }
 
-  report(): Report['service'] {
+  report(made: number): Report['service'] {
     return {
       orders: this.placed,
       fillRate: this.placed === 0 ? 1 : this.fromStock / this.placed,
       backlog: this.placedAt.size,
+      keepsUp: made >= this.placed * (1 - DEMAND_MARGIN),
     }
   }
 }

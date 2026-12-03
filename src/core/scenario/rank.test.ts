@@ -92,6 +92,10 @@ describe('rankScenarios', () => {
     expect(ranking.scenarios.find((each) => each.scenario === slowerB)!.bottleneck).toBe('b')
   })
 
+  it('says that a line short of its orders does not keep up', () => {
+    expect(ranking.baseline.keepsUp).toBe(false)
+  })
+
   it('names the model, the seed, the replications and the duration it was made with', () => {
     expect(ranking.model).toBe(fingerprint(line))
     expect(ranking.prediction).toEqual({ seed: 1, replications: 10, durationSeconds: 20_000 })

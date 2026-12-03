@@ -53,4 +53,6 @@ export interface ServiceReport {
   fillRate: number
   /** Orders still waiting at the end of the run. */
   backlog: number
+  /** Whether the line made what was ordered: when it did, demand limits its output and no process does. */
+  keepsUp: boolean
 }

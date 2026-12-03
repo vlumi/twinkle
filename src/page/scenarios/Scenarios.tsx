@@ -6,14 +6,12 @@ import { Prediction } from '../twin/Prediction.tsx'
 import toolbar from '../twin/Toolbar.module.css'
 import type { Twin } from '../twin/useTwin.ts'
 import styles from './Scenarios.module.css'
-import { describeChange, describeDoubts, formatMeasure, LEVEL_LABEL, MEASURE_LABEL } from './wording.ts'
+import { bottleneckName, describeChange, describeDoubts, formatMeasure, LEVEL_LABEL, MEASURE_LABEL } from './wording.ts'
 
 /** The saved scenarios, best first on the chosen measure, each with where its bottleneck is and how far to believe it. */
 export function Scenarios({ twin }: { twin: Twin }) {
   const { line, baseline, validation, ranking, rankingMeasure, unfitScenarios } = twin
   const { setRankingMeasure, setChanges, deleteScenario } = twin
-  const nameOf = (id: string | null) =>
-    id === null ? 'none stands out' : line.processes.find((process) => process.id === id)!.name
 
   return (
     <section className={styles.section} aria-labelledby="scenarios">
@@ -84,7 +82,6 @@ export function Scenarios({ twin }: { twin: Twin }) {
                     key={outcome.scenario.name}
                     outcome={outcome}
                     measure={rankingMeasure}
-                    bottleneck={nameOf(outcome.bottleneck)}
                     line={baseline.line}
                     confidence={confidenceIn(outcome.scenario, baseline.line, validation, rankingMeasure)}
                     onEdit={() => setChanges(outcome.scenario.changes)}
@@ -95,7 +92,7 @@ export function Scenarios({ twin }: { twin: Twin }) {
                   <th scope="row">Baseline</th>
                   <td>{formatMeasure(rankingMeasure, ranking.baseline.measures[rankingMeasure])}</td>
                   <td />
-                  <td>{nameOf(ranking.baseline.bottleneck)}</td>
+                  <td>{bottleneckName(ranking.baseline, line)}</td>
                   <td />
                   <td />
                 </tr>
@@ -109,22 +106,22 @@ export function Scenarios({ twin }: { twin: Twin }) {
   )
 }
 
-function bottleneckText(outcome: ScenarioOutcome, name: string): string {
-  if (outcome.bottleneck === null) return outcome.bottleneckMoved ? 'none stands out any more' : 'none stands out'
+function bottleneckText(outcome: ScenarioOutcome, line: LineModel): string {
+  const name = bottleneckName(outcome, line)
+  if (outcome.bottleneck === null) return name
   return outcome.bottleneckMoved ? `moves to ${name}` : `stays at ${name}`
 }
 
 interface ScenarioRowProps {
   outcome: ScenarioOutcome
   measure: RankingMeasure
-  bottleneck: string
   line: LineModel
   confidence: ReturnType<typeof confidenceIn>
   onEdit: () => void
   onDelete: () => void
 }
 
-function ScenarioRow({ outcome, measure, bottleneck, line, confidence, onEdit, onDelete }: ScenarioRowProps) {
+function ScenarioRow({ outcome, measure, line, confidence, onEdit, onDelete }: ScenarioRowProps) {
   const { scenario } = outcome
   return (
     <tr>
@@ -140,7 +137,7 @@ function ScenarioRow({ outcome, measure, bottleneck, line, confidence, onEdit, o
       <td className={outcome.clear ? undefined : styles.unclear}>
         {outcome.clear ? signedPercent(outcome.change, 1) : 'no clear difference'}
       </td>
-      <td>{bottleneckText(outcome, bottleneck)}</td>
+      <td>{bottleneckText(outcome, line)}</td>
       <td>
         <span className={styles[confidence.level]}>{LEVEL_LABEL[confidence.level]}</span>
         <ul className={styles.doubts}>

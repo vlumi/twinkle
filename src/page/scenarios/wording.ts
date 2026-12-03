@@ -1,6 +1,6 @@
 import type { LineModel } from '../../core/model/line.ts'
 import type { Confidence, ConfidenceLevel, Doubt } from '../../core/scenario/confidence.ts'
-import type { RankingMeasure } from '../../core/scenario/rank.ts'
+import type { Outcome, RankingMeasure } from '../../core/scenario/rank.ts'
 import { availableChanges, type Change } from '../../core/scenario/scenario.ts'
 import { formatDuration } from '../../core/text/duration.ts'
 import { formatPieces, signedPercent } from '../../core/text/table.ts'
@@ -14,6 +14,12 @@ export const MEASURE_LABEL: Record<RankingMeasure, string> = {
 
 export function formatMeasure(measure: RankingMeasure, value: number): string {
   return measure === 'leadTime' ? formatDuration(value) : formatPieces(value)
+}
+
+/** Where the bottleneck of an outcome is, or why there is none: a line that keeps up is held back by demand. */
+export function bottleneckName(outcome: Outcome, line: LineModel): string {
+  if (outcome.bottleneck !== null) return targetName(line, outcome.bottleneck)
+  return outcome.keepsUp ? 'none, the line keeps up with demand' : 'none stands out'
 }
 
 export const LEVEL_LABEL: Record<ConfidenceLevel, string> = {

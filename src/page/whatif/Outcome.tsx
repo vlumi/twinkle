@@ -1,7 +1,7 @@
 import type { LineModel } from '../../core/model/line.ts'
 import { rank, type RankingMeasure, type Trials } from '../../core/scenario/rank.ts'
 import { signedPercent } from '../../core/text/table.ts'
-import { formatMeasure, MEASURE_LABEL } from '../scenarios/wording.ts'
+import { bottleneckName, formatMeasure, MEASURE_LABEL } from '../scenarios/wording.ts'
 import styles from './WhatIf.module.css'
 
 interface OutcomeProps {
@@ -17,8 +17,6 @@ const MEASURES: RankingMeasure[] = ['throughput', 'leadTime', 'stock']
  * one, and whether the bottleneck moved, is its judgment and not a look at two printed numbers.
  */
 export function Outcome({ line, trials }: OutcomeProps) {
-  const nameOf = (id: string | null) =>
-    id === null ? 'none stands out' : line.processes.find((process) => process.id === id)!.name
   const byMeasure = MEASURES.map((measure) => {
     const ranking = rank(trials, measure)
     return { measure, baseline: ranking.baseline, whatIf: ranking.scenarios[0]! }
@@ -39,8 +37,8 @@ export function Outcome({ line, trials }: OutcomeProps) {
       <tbody>
         <tr>
           <th scope="row">Bottleneck</th>
-          <td>{nameOf(baseline.bottleneck)}</td>
-          <td className={whatIf.bottleneckMoved ? styles.moved : undefined}>{nameOf(whatIf.bottleneck)}</td>
+          <td>{bottleneckName(baseline, line)}</td>
+          <td className={whatIf.bottleneckMoved ? styles.moved : undefined}>{bottleneckName(whatIf, line)}</td>
           <td>{whatIf.bottleneckMoved ? 'moved' : 'stays'}</td>
         </tr>
         {byMeasure.map(({ measure, baseline, whatIf }) => (
