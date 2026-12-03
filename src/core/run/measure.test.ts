@@ -215,4 +215,31 @@ describe('measure', () => {
     const run = runOf([{ at: 0, kind: 'down', process: 'x' }])
     expect(() => measure(run, lineOf('a'))).toThrow('"x"')
   })
+
+  it('shares the time of a process out over its machines', () => {
+    const line = lineOf('a')
+    line.processes[0]!.machines = 2
+    const report = measure(
+      runOf([
+        { at: 0, kind: 'started', process: 'a', machine: 1, item: 1 },
+        { at: 0, kind: 'down', process: 'a', machine: 2 },
+        { at: 50, kind: 'up', process: 'a', machine: 2 },
+        { at: 50, kind: 'started', process: 'a', machine: 2, item: 2 },
+        { at: 60, kind: 'finished', process: 'a', machine: 1, item: 1 },
+        { at: 80, kind: 'finished', process: 'a', machine: 2, item: 2 },
+      ]),
+      line,
+    )
+
+    expect(report.processes[0]).toMatchObject({
+      completed: 2,
+      cycleSeconds: 45,
+      timeShares: { busy: 0.45, changeover: 0, down: 0.25, idle: 0.3 },
+    })
+  })
+
+  it('rejects a run that mentions a machine the process does not have', () => {
+    const run = runOf([{ at: 0, kind: 'down', process: 'a', machine: 3 }])
+    expect(() => measure(run, lineOf('a'))).toThrow('machine 3 of "a", which has 1')
+  })
 })

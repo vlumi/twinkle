@@ -1,9 +1,9 @@
 import { InputError } from '../input-error.ts'
-import type { LineModel } from '../model/line.ts'
+import { machinesOf, type LineModel } from '../model/line.ts'
 import type { BufferReport, ProcessReport, Report, TimeShares } from './report.ts'
 import { sum } from '../stats/moments.ts'
 import { CUSTOMER } from '../model/places.ts'
-import { originOf, type LineEvent, type Run } from './run.ts'
+import { originOf, type AtProcess, type LineEvent, type Run } from './run.ts'
 import { Mean, ProcessTime, StockLevel } from './tally.ts'
 
 export interface MeasureOptions {
@@ -18,7 +18,7 @@ const DEMAND_MARGIN = 0.02
 
 export function measure(run: Run, model: LineModel, options: MeasureOptions = {}): Report {
   const stockSampleSeconds = options.stockSampleSeconds ?? 300
-  const stages = model.processes.map((process) => new Stage(process.id, stockSampleSeconds))
+  const stages = model.processes.map((process) => new Stage(process.id, machinesOf(process), stockSampleSeconds))
   const finishedGoods = new Waiting(stockSampleSeconds)
   const orders = new Orders()
 
@@ -28,6 +28,7 @@ export function measure(run: Run, model: LineModel, options: MeasureOptions = {}
     if (index === undefined) throw new InputError(`the run mentions "${process}", which the line does not have`)
     return stages[index]!
   }
+  const machine = (event: AtProcess): MachineTime => stage(event.process).machine(event.machine)
   const waitingBefore = (place: string): Waiting => (place === CUSTOMER ? finishedGoods : stage(place).inbound)
   const waitingAfter = (process: string): Waiting => stages[stageOf.get(process)! + 1]?.inbound ?? finishedGoods
 
@@ -36,16 +37,16 @@ export function measure(run: Run, model: LineModel, options: MeasureOptions = {}
     arrived: (event) => stages[0]!.inbound.enter(event.item, event.at),
     started: (event) => {
       stage(event.process).inbound.leave(event.item, event.at)
-      stage(event.process).start(event.at)
+      machine(event).start(event.at)
     },
     finished: (event) => {
-      stage(event.process).finish(event.at)
+      machine(event).finish(event.at)
       waitingAfter(event.process).enter(event.item, event.at)
     },
-    changeoverStarted: (event) => stage(event.process).startChangeover(event.at),
-    changeoverFinished: (event) => stage(event.process).finishChangeover(event.at),
-    down: (event) => stage(event.process).set('down', true, event.at),
-    up: (event) => stage(event.process).set('down', false, event.at),
+    changeoverStarted: (event) => machine(event).startChangeover(event.at),
+    changeoverFinished: (event) => machine(event).finishChangeover(event.at),
+    down: (event) => machine(event).set('down', true, event.at),
+    up: (event) => machine(event).set('down', false, event.at),
     ordered: (event) => orders.place(event.order, event.at),
     shipped: (event) => {
       finishedGoods.leave(event.item, event.at)
@@ -104,20 +105,48 @@ class Waiting {
   }
 }
 
+/** A process, as the sum of its machines: its time is the time of all of them, shared out by what they did. */
 class Stage {
   readonly id: string
   readonly inbound: Waiting
-  private readonly time = new ProcessTime()
-  private readonly cycle = new Mean()
-  private readonly changeover = new Mean()
-  private completed = 0
-  private busyAtStart = 0
-  private changingAtStart = 0
+  private readonly machines: MachineTime[]
 
-  constructor(id: string, stockSampleSeconds: number) {
+  constructor(id: string, machines: number, stockSampleSeconds: number) {
     this.id = id
     this.inbound = new Waiting(stockSampleSeconds)
+    this.machines = Array.from({ length: machines }, () => new MachineTime())
   }
+
+  machine(number = 1): MachineTime {
+    const machine = this.machines[number - 1]
+    if (!machine) {
+      throw new InputError(`the run mentions machine ${number} of "${this.id}", which has ${this.machines.length}`)
+    }
+    return machine
+  }
+
+  report(durationSeconds: number): ProcessReport {
+    for (const machine of this.machines) machine.time.advance(durationSeconds)
+    const cycles = Mean.of(this.machines.map((machine) => machine.cycle))
+    const share = (activity: keyof TimeShares) =>
+      sum(this.machines.map((machine) => machine.time.secondsOf(activity))) / (durationSeconds * this.machines.length)
+    return {
+      id: this.id,
+      inbound: this.inbound.report(durationSeconds),
+      completed: cycles.count,
+      cycleSeconds: cycles.value,
+      changeoverSeconds: Mean.of(this.machines.map((machine) => machine.changeover)).value,
+      timeShares: { busy: share('busy'), changeover: share('changeover'), down: share('down'), idle: share('idle') },
+    }
+  }
+}
+
+class MachineTime {
+  readonly time = new ProcessTime()
+  readonly cycle = new Mean()
+  readonly changeover = new Mean()
+  private busyAtStart = 0
+  private changingAtStart = 0
 
   start(at: number): void {
     this.set('processing', true, at)
@@ -127,7 +156,6 @@ class Stage {
   finish(at: number): void {
     this.set('processing', false, at)
     this.cycle.add(this.time.secondsOf('busy') - this.busyAtStart)
-    this.completed++
   }
 
   startChangeover(at: number): void {
@@ -143,18 +171,6 @@ class Stage {
   set(flag: 'processing' | 'changing' | 'down', value: boolean, at: number): void {
     this.time.advance(at)
     this.time[flag] = value
-  }
-
-  report(durationSeconds: number): ProcessReport {
-    this.time.advance(durationSeconds)
-    return {
-      id: this.id,
-      inbound: this.inbound.report(durationSeconds),
-      completed: this.completed,
-      cycleSeconds: this.cycle.value,
-      changeoverSeconds: this.changeover.value,
-      timeShares: this.time.shares(durationSeconds),
-    }
   }
 }
 

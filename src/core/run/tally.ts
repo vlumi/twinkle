@@ -2,7 +2,17 @@ import type { StockReport, TimeShares } from './report.ts'
 
 export class Mean {
   private total = 0
-  private count = 0
+  count = 0
+
+  /** The mean of everything added to any of them. */
+  static of(means: Mean[]): Mean {
+    const pooled = new Mean()
+    for (const mean of means) {
+      pooled.total += mean.total
+      pooled.count += mean.count
+    }
+    return pooled
+  }
 
   add(value: number): void {
     this.total += value
@@ -83,16 +93,6 @@ export class ProcessTime {
 
   secondsOf(activity: Activity): number {
     return this.seconds[activity]
-  }
-
-  shares(durationSeconds: number): TimeShares {
-    const { busy, changeover, down, idle } = this.seconds
-    return {
-      busy: busy / durationSeconds,
-      changeover: changeover / durationSeconds,
-      down: down / durationSeconds,
-      idle: idle / durationSeconds,
-    }
   }
 
   private activity(): Activity {

@@ -443,3 +443,130 @@ describe('simulate, against queueing theory', () => {
     expect(report.throughputPerShift).toBeGreaterThan((28_800 / 45) * 0.9)
   })
 })
+
+describe('simulate, with machines in parallel', () => {
+  function parallelLine(machines: number, cycleSeconds = 10): LineModel {
+    const line = saturatedLine([process('a', { kind: 'constant', value: cycleSeconds })])
+    line.processes[0]!.machines = machines
+    return line
+  }
+
+  it('works a piece on each machine at once, and says which', () => {
+    const { events } = simulate(parallelLine(2), { seed: 1, durationSeconds: 16 })
+
+    expect(events.filter((event) => 'process' in event)).toEqual([
+      { at: 1, kind: 'started', process: 'a', machine: 1, item: 1 },
+      { at: 5, kind: 'started', process: 'a', machine: 2, item: 2 },
+      { at: 11, kind: 'finished', process: 'a', machine: 1, item: 1 },
+      { at: 11, kind: 'started', process: 'a', machine: 1, item: 3 },
+      { at: 15, kind: 'finished', process: 'a', machine: 2, item: 2 },
+      { at: 15, kind: 'started', process: 'a', machine: 2, item: 4 },
+    ])
+  })
+
+  it('names no machine where the process has one', () => {
+    const { events } = simulate(parallelLine(1), { seed: 1, durationSeconds: 100 })
+    expect(events.some((event) => 'machine' in event)).toBe(false)
+  })
+
+  it('makes twice as much on two machines as on one', () => {
+    const output = (machines: number) => {
+      const line = parallelLine(machines, 15)
+      return measure(simulate(line, { seed: 1, durationSeconds: 100_000 }), line).throughputPerShift
+    }
+    expect(output(2) / output(1)).toBeCloseTo(2, 2)
+  })
+
+  it('counts the load of a process over all its machines', () => {
+    const line = parallelLine(4, 15)
+    const report = measure(simulate(line, { seed: 1, durationSeconds: 100_000 }), line)
+    expect(report.processes[0]!.timeShares.busy).toBeCloseTo(0.75, 2)
+    expect(report.processes[0]!.cycleSeconds).toBeCloseTo(15, 5)
+  })
+
+  it('breaks its machines down one by one, and keeps working on the others', () => {
+    const line = parallelLine(2)
+    line.processes[0]!.failures = {
+      timeBetween: { kind: 'exponential', mean: 900 },
+      timeToRepair: { kind: 'exponential', mean: 100 },
+    }
+
+    const run = simulate(line, { seed: 4, durationSeconds: 1_000_000 })
+    const down = new Set<number>()
+    let startedBesideABreakdown = 0
+    let bothDown = 0
+    for (const event of run.events) {
+      if (event.kind === 'down') down.add(event.machine!)
+      if (event.kind === 'up') down.delete(event.machine!)
+      if (event.kind === 'down' && down.size === 2) bothDown++
+      if (event.kind === 'started' && down.size === 1) startedBesideABreakdown++
+    }
+
+    expect(startedBesideABreakdown).toBeGreaterThan(1000)
+    expect(bothDown).toBeGreaterThan(0)
+    expect(measure(run, line).processes[0]!.timeShares.down).toBeCloseTo(0.1, 2)
+  })
+
+  it('changes a machine over for the variant that comes next, each machine on its own', () => {
+    const line = parallelLine(2)
+    line.processes[0]!.changeover = { kind: 'constant', value: 50 }
+    line.variants = [
+      { id: 'left', share: 0.5 },
+      { id: 'right', share: 0.5 },
+    ]
+    line.schedule.batchSize = 3
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 70 })
+
+    expect(events.filter((event) => 'process' in event)).toEqual([
+      { at: 1, kind: 'started', process: 'a', machine: 1, item: 1 },
+      { at: 5, kind: 'started', process: 'a', machine: 2, item: 2 },
+      { at: 11, kind: 'finished', process: 'a', machine: 1, item: 1 },
+      { at: 11, kind: 'started', process: 'a', machine: 1, item: 3 },
+      { at: 15, kind: 'finished', process: 'a', machine: 2, item: 2 },
+      { at: 15, kind: 'changeoverStarted', process: 'a', machine: 2, variant: 'right' },
+      { at: 21, kind: 'finished', process: 'a', machine: 1, item: 3 },
+      { at: 21, kind: 'changeoverStarted', process: 'a', machine: 1, variant: 'right' },
+      { at: 65, kind: 'changeoverFinished', process: 'a', machine: 2 },
+      { at: 65, kind: 'started', process: 'a', machine: 2, item: 4 },
+    ])
+  })
+
+  it('does not change a second machine over for the one piece that is waiting', () => {
+    const line = parallelLine(2, 40)
+    line.processes[0]!.changeover = { kind: 'constant', value: 50 }
+    line.variants = [
+      { id: 'left', share: 0.5 },
+      { id: 'right', share: 0.5 },
+    ]
+    line.schedule.batchSize = 2
+    line.supplier = { name: 'Supplier', deliveryInterval: { kind: 'constant', value: 30 }, deliveryQuantity: 1 }
+
+    const { events } = simulate(line, { seed: 1, durationSeconds: 115 })
+
+    expect(count(events, 'changeoverStarted')).toBe(1)
+  })
+
+  it('loses no piece and makes none twice', () => {
+    const line = sampleLine()
+    line.processes[2]!.machines = 2
+    line.processes[3]!.machines = 3
+    const { events } = simulate(line, { seed: 3, durationSeconds: 100_000 })
+
+    const itemsOf = (kind: 'started' | 'finished' | 'shipped', process?: string) =>
+      events.flatMap((event) =>
+        event.kind === kind && (!('process' in event) || event.process === process) ? [event.item] : [],
+      )
+    for (const [id, machines] of [
+      ['painting', 2],
+      ['assembly', 3],
+    ] as const) {
+      const started = itemsOf('started', id)
+      const underWay = started.length - itemsOf('finished', id).length
+      expect(new Set(started).size).toBe(started.length)
+      expect(underWay).toBeGreaterThanOrEqual(0)
+      expect(underWay).toBeLessThanOrEqual(machines)
+    }
+    expect(new Set(itemsOf('shipped')).size).toBe(itemsOf('shipped').length)
+  })
+})

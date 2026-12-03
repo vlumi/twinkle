@@ -1,5 +1,5 @@
 import { InputError } from '../input-error.ts'
-import type { LineModel } from '../model/line.ts'
+import { machinesOf, type LineModel } from '../model/line.ts'
 import { CUSTOMER } from '../model/places.ts'
 import type { LineEvent, Run } from '../run/run.ts'
 import { ProcessTime } from '../run/tally.ts'
@@ -17,13 +17,15 @@ export interface ProcessObservations {
   changeovers: number[]
   repairs: number[]
   failures: number
-  /** Time not spent broken down: what the failures are counted against. */
+  /** Time not spent broken down, of all the machines of the process together: what the failures are counted against. */
   upSeconds: number
 }
 
 export function observe(runs: Run[], model: LineModel): Observations {
   const places = [...model.processes.map((process) => process.id), CUSTOMER]
-  const observers = new Map(model.processes.map((process) => [process.id, new ProcessObserver()]))
+  const observers = new Map(
+    model.processes.map((process) => [process.id, new ProcessObserver(process.id, machinesOf(process))]),
+  )
   const stockCounts = new Map(places.map((place) => [place, [] as number[]]))
 
   const known = <T>(found: T | undefined, id: string): T => {
@@ -53,17 +55,47 @@ export function observe(runs: Run[], model: LineModel): Observations {
   }
 }
 
+/** A process through the runs: what its machines show, pooled, since they are taken to be alike. */
+class ProcessObserver {
+  readonly observations: ProcessObservations = { cycles: [], changeovers: [], repairs: [], failures: 0, upSeconds: 0 }
+  private readonly id: string
+  private readonly machines: MachineObserver[]
+
+  constructor(id: string, machines: number) {
+    this.id = id
+    this.machines = Array.from({ length: machines }, () => new MachineObserver(this.observations))
+  }
+
+  see(event: Extract<LineEvent, { process: string }>): void {
+    const machine = this.machines[(event.machine ?? 1) - 1]
+    if (!machine) {
+      throw new InputError(
+        `the run mentions machine ${event.machine} of "${this.id}", which has ${this.machines.length}`,
+      )
+    }
+    machine.see(event)
+  }
+
+  endRun(durationSeconds: number): void {
+    for (const machine of this.machines) machine.endRun(durationSeconds)
+  }
+}
+
 /**
- * Follows one process through the runs. A cycle, changeover or repair counts when both its ends fall in
+ * Follows one machine through the runs. A cycle, changeover or repair counts when both its ends fall in
  * the same run: one cut short by the end of a run, or already under way when a run begins, says nothing
  * of its length.
  */
-class ProcessObserver {
-  readonly observations: ProcessObservations = { cycles: [], changeovers: [], repairs: [], failures: 0, upSeconds: 0 }
+class MachineObserver {
+  private readonly observations: ProcessObservations
   private time = new ProcessTime()
   private busyAtStart = 0
   private changingAtStart = 0
   private downSince = 0
+
+  constructor(observations: ProcessObservations) {
+    this.observations = observations
+  }
 
   see(event: Extract<LineEvent, { process: string }>): void {
     this.time.advance(event.at)

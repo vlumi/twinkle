@@ -7,14 +7,20 @@ export type LineEvent =
   /** The stock count at the start of a run: an item already waiting in front of a process or the customer. */
   | { at: number; kind: 'counted'; item: number; variant: string; before: string }
   | { at: number; kind: 'arrived'; item: number; variant: string }
-  | { at: number; kind: 'started'; process: string; item: number }
-  | { at: number; kind: 'finished'; process: string; item: number }
-  | { at: number; kind: 'changeoverStarted'; process: string; variant: string }
-  | { at: number; kind: 'changeoverFinished'; process: string }
-  | { at: number; kind: 'down'; process: string }
-  | { at: number; kind: 'up'; process: string }
+  | (AtProcess & { at: number; kind: 'started'; item: number })
+  | (AtProcess & { at: number; kind: 'finished'; item: number })
+  | (AtProcess & { at: number; kind: 'changeoverStarted'; variant: string })
+  | (AtProcess & { at: number; kind: 'changeoverFinished' })
+  | (AtProcess & { at: number; kind: 'down' })
+  | (AtProcess & { at: number; kind: 'up' })
   | { at: number; kind: 'ordered'; order: number; variant: string }
   | { at: number; kind: 'shipped'; item: number; order: number }
+
+export interface AtProcess {
+  process: string
+  /** Which of the machines of the process, counted from 1; absent where the process has one. */
+  machine?: number
+}
 
 export type RunSource = 'simulation' | 'floor'
 

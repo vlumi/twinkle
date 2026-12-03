@@ -104,4 +104,23 @@ describe('parseLineModel', () => {
     const line = sampleWith((line) => (line.schedule.pacemaker = 'plating'))
     expect(issuesOf(line)).toEqual([{ path: 'schedule.pacemaker', message: 'no process has the id "plating"' }])
   })
+
+  it('reads how many machines a process has, and takes it to have one when it does not say', () => {
+    const result = parseLineModel(sampleWith((line) => Object.assign(line.processes[2]!, { machines: 2 })))
+    expect(result.ok && result.model.processes.map((process) => process.machines)).toEqual([
+      undefined,
+      undefined,
+      2,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('rejects a process with no machine, or with part of one', () => {
+    for (const machines of [0, 1.5]) {
+      expect(issuesOf(sampleWith((line) => Object.assign(line.processes[2]!, { machines })))).toEqual([
+        { path: 'processes[2].machines', message: 'expected a positive integer' },
+      ])
+    }
+  })
 })

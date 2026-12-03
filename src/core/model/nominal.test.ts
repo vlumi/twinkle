@@ -50,3 +50,18 @@ describe('a line of one variant', () => {
     expect(nominalNumbers(line).processes[0]!.effectiveCycleSeconds).toBe(20)
   })
 })
+
+describe('a process with machines in parallel', () => {
+  it('has the capacity of all of them, and the cycle time of one', () => {
+    const line = sampleLine()
+    const one = nominalNumbers(line).processes[2]!
+    line.processes[2]!.machines = 2
+    const numbers = nominalNumbers(line)
+    const two = numbers.processes[2]!
+
+    expect(two.capacityPerShift).toBeCloseTo(2 * one.capacityPerShift, 9)
+    expect(two.utilization).toBeCloseTo(one.utilization / 2, 9)
+    expect(two.cycleSeconds).toBe(one.cycleSeconds)
+    expect(numbers.bottleneck).toBe('welding')
+  })
+})
