@@ -32,7 +32,8 @@ export const LEVEL_LABEL: Record<ConfidenceLevel, string> = {
 /** A change in words: "Painting: cycle time to 30 s". */
 export function describeChange(change: Change, line: LineModel): string {
   const unit = availableChanges(line).find((each) => each.target === change.target && each.lever === change.lever)!.unit
-  return `${targetName(line, change.target)}: ${change.lever} to ${formatValue(change.value, unit)}`
+  const value = unit === 'machines' ? String(change.value) : formatValue(change.value, unit)
+  return `${targetName(line, change.target)}: ${change.lever} to ${value}`
 }
 
 export function describeDoubts(confidence: Confidence, line: LineModel): string[] {

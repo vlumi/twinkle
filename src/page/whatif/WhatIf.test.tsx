@@ -88,6 +88,17 @@ describe('what if', () => {
     expect(within(whatIf.getByLabelText('Painting')).getByText('bottleneck before')).toBeInTheDocument()
   })
 
+  it('adds a machine to a process, and shows how many it has on the map', async () => {
+    await renderOnNominalModel()
+    await add('Painting: machines (1 machine)')
+    await set('Painting: machines, machines', '2')
+
+    expect(outcome('Bottleneck')).toEqual(['Painting', 'Welding', 'moved'])
+    const whatIf = within(screen.getByRole('group', { name: 'What if: value stream map of Bracket line' }))
+    expect(within(whatIf.getByLabelText('Painting')).getByText('×2')).toBeInTheDocument()
+    expect(within(whatIf.getByLabelText('Welding')).queryByText(/^×/)).not.toBeInTheDocument()
+  })
+
   it('says that demand holds the line back when no process does', async () => {
     await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')

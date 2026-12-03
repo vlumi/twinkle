@@ -1,5 +1,5 @@
 import type { ProcessNumbers } from '../../core/map/numbers.ts'
-import type { Process } from '../../core/model/line.ts'
+import { machinesOf, type Process } from '../../core/model/line.ts'
 import { formatDurationShort } from '../../core/text/duration.ts'
 import { percent } from '../../core/text/table.ts'
 import { KIND_SHORT, type ColumnKind } from './column.ts'
@@ -56,6 +56,11 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
 
       <text className={styles.name} x={left + 10} y={top + 18}>
         {process.name}
+        {machinesOf(process) > 1 && (
+          <tspan className={styles.muted} dx={6}>
+            <title>{machinesOf(process)} machines in parallel</title>×{machinesOf(process)}
+          </tspan>
+        )}
       </text>
       <text className={`${styles.small} ${styles.muted}`} x={left + 10} y={top + 34}>
         {process.operators} {process.operators === 1 ? 'operator' : 'operators'}
