@@ -20,10 +20,17 @@ describe('availableChanges', () => {
       'changeover',
       'time between failures',
       'time to repair',
+      'machines',
       'buffer capacity',
     ])
-    expect(of('welding')).toEqual(['cycle time', 'time between failures', 'time to repair', 'buffer capacity'])
-    expect(of('packing')).toEqual(['cycle time', 'buffer capacity'])
+    expect(of('welding')).toEqual([
+      'cycle time',
+      'time between failures',
+      'time to repair',
+      'machines',
+      'buffer capacity',
+    ])
+    expect(of('packing')).toEqual(['cycle time', 'machines', 'buffer capacity'])
   })
 
   it('offers the capacity of the finished goods buffer', () => {
@@ -34,6 +41,7 @@ describe('availableChanges', () => {
     expect(available).toContainEqual({ target: 'painting', lever: 'cycle time', value: 42, unit: 'seconds' })
     expect(available).toContainEqual({ target: 'painting', lever: 'buffer capacity', value: 60, unit: 'pieces' })
     expect(available).toContainEqual({ target: 'line', lever: 'demand', value: 480, unit: 'pieces per shift' })
+    expect(available).toContainEqual({ target: 'painting', lever: 'machines', value: 1, unit: 'machines' })
   })
 })
 
@@ -67,6 +75,12 @@ describe('applyChanges', () => {
     expect(mean(painting.changeover!)).toBe(120)
     expect(mean(painting.failures!.timeToRepair)).toBeCloseTo(150)
     expect(mean(painting.failures!.timeBetween)).toBe(7200)
+  })
+
+  it('adds a machine to a process, and leaves everything else about it as it was', () => {
+    const changed = applyChanges(line, [{ target: 'painting', lever: 'machines', value: 2 }])
+    expect(changed.processes[2]).toEqual({ ...line.processes[2], machines: 2 })
+    expect(() => applyChanges(line, [{ target: 'painting', lever: 'machines', value: 1.5 }])).toThrow('1.5')
   })
 
   it('shrinks a buffer, and the stock in it with it', () => {

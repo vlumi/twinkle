@@ -1,6 +1,6 @@
 import { InputError } from '../input-error.ts'
 import { mean, scaled, type Distribution } from '../model/distribution.ts'
-import type { Buffer, LineModel, Process } from '../model/line.ts'
+import { machinesOf, type Buffer, type LineModel, type Process } from '../model/line.ts'
 import { CUSTOMER, LINE } from '../model/places.ts'
 
 export type LeverId =
@@ -8,6 +8,7 @@ export type LeverId =
   | 'changeover'
   | 'time between failures'
   | 'time to repair'
+  | 'machines'
   | 'buffer capacity'
   | 'batch size'
   | 'demand'
@@ -18,7 +19,7 @@ export interface Change {
   /** A process id, the customer for the finished goods buffer, or the line. */
   target: string
   lever: LeverId
-  /** Seconds for a time, which keeps the shape of its distribution; pieces otherwise. */
+  /** Seconds for a time, which keeps the shape of its distribution; a count otherwise. */
   value: number
 }
 
@@ -33,7 +34,7 @@ export interface AvailableChange extends Change {
   unit: Unit
 }
 
-export type Unit = 'seconds' | 'pieces' | 'pieces per shift'
+export type Unit = 'seconds' | 'machines' | 'pieces' | 'pieces per shift'
 
 interface Lever {
   id: LeverId
@@ -64,6 +65,15 @@ const LEVERS: Lever[] = [
     (process) => process.failures?.timeToRepair,
     (process, timeToRepair) => ({ ...process, failures: { ...process.failures!, timeToRepair } }),
   ),
+  {
+    id: 'machines',
+    unit: 'machines',
+    read: (model, target) => {
+      const process = processOf(model, target)
+      return process && machinesOf(process)
+    },
+    write: (model, target, machines) => withProcess(model, target, (process) => ({ ...process, machines })),
+  },
   {
     id: 'buffer capacity',
     unit: 'pieces',
@@ -141,23 +151,30 @@ function timeOfProcess(
   read: (process: Process) => Distribution | undefined,
   write: (process: Process, distribution: Distribution) => Process,
 ): Lever {
-  const find = (model: LineModel, target: string) => model.processes.find((process) => process.id === target)
   return {
     id,
     unit: 'seconds',
     read: (model, target) => {
-      const process = find(model, target)
+      const process = processOf(model, target)
       const distribution = process && read(process)
       return distribution && mean(distribution)
     },
-    write: (model, target, seconds) => ({
-      ...model,
-      processes: model.processes.map((process) => {
-        if (process.id !== target) return process
+    write: (model, target, seconds) =>
+      withProcess(model, target, (process) => {
         const distribution = read(process)!
         return write(process, scaled(distribution, seconds / mean(distribution)))
       }),
-    }),
+  }
+}
+
+function processOf(model: LineModel, target: string): Process | undefined {
+  return model.processes.find((process) => process.id === target)
+}
+
+function withProcess(model: LineModel, target: string, change: (process: Process) => Process): LineModel {
+  return {
+    ...model,
+    processes: model.processes.map((process) => (process.id === target ? change(process) : process)),
   }
 }
 
@@ -177,15 +194,10 @@ function ofLine(
 
 function bufferOf(model: LineModel, target: string): Buffer | undefined {
   if (target === CUSTOMER) return model.finishedGoods
-  return model.processes.find((process) => process.id === target)?.inbound
+  return processOf(model, target)?.inbound
 }
 
 function withBuffer(model: LineModel, target: string, change: (buffer: Buffer) => Buffer): LineModel {
   if (target === CUSTOMER) return { ...model, finishedGoods: change(model.finishedGoods) }
-  return {
-    ...model,
-    processes: model.processes.map((process) =>
-      process.id === target ? { ...process, inbound: change(process.inbound) } : process,
-    ),
-  }
+  return withProcess(model, target, (process) => ({ ...process, inbound: change(process.inbound) }))
 }
