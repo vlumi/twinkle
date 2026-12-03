@@ -95,7 +95,7 @@ describe('measure, on a run of one process written out by hand', () => {
   })
 
   it('counts the orders served from stock and those left waiting', () => {
-    expect(report.service).toEqual({ orders: 3, fillRate: 2 / 3, backlog: 1 })
+    expect(report.service).toMatchObject({ orders: 3, fillRate: 2 / 3, backlog: 1 })
   })
 
   it('calls the only process the bottleneck', () => {
@@ -192,6 +192,23 @@ describe('measure', () => {
       lineOf('a', 'b'),
     )
     expect(report.bottleneck).toBeNull()
+  })
+
+  it('says whether the line made what was ordered', () => {
+    const made = (pieces: number): LineEvent[] =>
+      Array.from({ length: pieces }, (_, item) => [
+        { at: item * 10, kind: 'started' as const, process: 'a', item },
+        { at: item * 10 + 5, kind: 'finished' as const, process: 'a', item },
+      ]).flat()
+    const ordered: LineEvent[] = Array.from({ length: 100 }, (_, order) => ({
+      at: 1000 + order,
+      kind: 'ordered',
+      order,
+      variant: 'v',
+    }))
+
+    expect(measure(runOf([...made(99), ...ordered]), lineOf('a')).service.keepsUp).toBe(true)
+    expect(measure(runOf([...made(90), ...ordered]), lineOf('a')).service.keepsUp).toBe(false)
   })
 
   it('rejects a run that mentions a process the line does not have', () => {

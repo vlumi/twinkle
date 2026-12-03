@@ -88,6 +88,16 @@ describe('what if', () => {
     expect(within(whatIf.getByLabelText('Painting')).getByText('bottleneck before')).toBeInTheDocument()
   })
 
+  it('says that demand holds the line back when no process does', async () => {
+    await renderOnNominalModel()
+    await add('Painting: cycle time (42 s)')
+    await set('Painting: cycle time, s', '30')
+    await add('Welding: cycle time (46 s)')
+    await set('Welding: cycle time, s', '43')
+
+    expect(outcome('Bottleneck')).toEqual(['Painting', 'none, the line keeps up with demand', 'moved'])
+  })
+
   it('says what the outcome is a mean of, and which single runs the map shows', async () => {
     await renderOnNominalModel()
     await add('Painting: cycle time (42 s)')

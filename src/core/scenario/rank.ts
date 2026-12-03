@@ -30,6 +30,8 @@ export interface Outcome {
   measures: OverallMeasures
   /** The bottleneck of most replications. */
   bottleneck: string | null
+  /** Whether the line made what was ordered in most replications. */
+  keepsUp: boolean
 }
 
 export interface ScenarioOutcome extends Outcome {
@@ -122,6 +124,7 @@ function outcomeOf(reports: Report[]): Outcome {
       stock: average(measures.map((each) => each.stock)),
     },
     bottleneck: mostCommon(reports.map((report) => report.bottleneck)),
+    keepsUp: mostCommon(reports.map((report) => report.service.keepsUp)),
   }
 }
 

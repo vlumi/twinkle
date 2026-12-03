@@ -50,7 +50,7 @@ function report(numbers: Numbers = {}): Report {
       },
     ],
     finishedGoods: { waitingSeconds: 0, stock: { mean: 0, max: 0, series: [] } },
-    service: { orders: 100, fillRate: 1, backlog: 0 },
+    service: { orders: 100, fillRate: 1, backlog: 0, keepsUp: true },
     bottleneck: 'a',
     stockSampleSeconds: 300,
   }
