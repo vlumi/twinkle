@@ -37,6 +37,7 @@ export interface Process {
   failures?: Failures
   /** Identical machines working in parallel off the one buffer, each with its own setup and its own breakdowns. Absent: one. */
   machines?: number
+  /** At each machine. */
   operators: number
 }
 

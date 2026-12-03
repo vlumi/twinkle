@@ -29,6 +29,10 @@ const ROWS: { label: string; title: string; of: (numbers: ProcessNumbers, proces
   { label: 'Load', title: 'Share of time working, changing over or down', of: (numbers) => percent(numbers.load) },
 ]
 
+/** A process with machines in parallel is drawn as a stack of boxes, of at most this many. */
+const MOST_DRAWN = 3
+const STACK_OFFSET = 5
+
 const DATA_BOX_HEIGHT = (ROWS.length + 1) * BOX.rowHeight + 6
 
 /** A process box with its data box: one row per figure, one column per set of numbers. */
@@ -40,30 +44,46 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
   const rowBase = (row: number) => dataTop + (row + 1) * rowHeight - 3
   const bottlenecks = columns.filter((column) => column.isBottleneck)
   const isPrimaryBottleneck = columns.at(-1)!.isBottleneck
+  const machines = machinesOf(process)
+  const height = headerHeight + DATA_BOX_HEIGHT
   const wasBottleneck = !isPrimaryBottleneck && bottlenecks.every((column) => column.kind === 'before')
 
   return (
     <g role="group" aria-label={process.name}>
+      {Array.from({ length: Math.min(machines, MOST_DRAWN) - 1 }, (_, behind) => behind + 1)
+        .toReversed()
+        .map((behind) => (
+          <rect
+            key={behind}
+            className={styles.outline}
+            x={left + behind * STACK_OFFSET}
+            y={top + behind * STACK_OFFSET}
+            width={width}
+            height={height}
+            rx={3}
+          />
+        ))}
       <rect
         className={`${styles.outline} ${isPrimaryBottleneck ? styles.bottleneck : ''}`}
         x={left}
         y={top}
         width={width}
-        height={headerHeight + DATA_BOX_HEIGHT}
+        height={height}
         rx={3}
       />
       <line className={styles.rule} x1={left} x2={left + width} y1={dataTop} y2={dataTop} />
 
       <text className={styles.name} x={left + 10} y={top + 18}>
         {process.name}
-        {machinesOf(process) > 1 && (
+        {machines > 1 && (
           <tspan className={styles.muted} dx={6}>
-            <title>{machinesOf(process)} machines in parallel</title>×{machinesOf(process)}
+            <title>{machines} machines in parallel</title>×{machines}
           </tspan>
         )}
       </text>
       <text className={`${styles.small} ${styles.muted}`} x={left + 10} y={top + 34}>
         {process.operators} {process.operators === 1 ? 'operator' : 'operators'}
+        {machines > 1 && ' each'}
       </text>
       {bottlenecks.length > 0 && (
         <g>
@@ -73,7 +93,7 @@ export function ProcessBox({ left, process, columns }: ProcessBoxProps) {
             y={top + 34}
             textAnchor="end"
           >
-            {wasBottleneck ? 'bottleneck before' : 'bottleneck'}
+            {wasBottleneck ? 'was bottleneck' : 'bottleneck'}
           </text>
           {bottlenecks.map((column, index) => (
             <circle

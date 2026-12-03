@@ -85,7 +85,7 @@ describe('what if', () => {
     const whatIf = within(screen.getByRole('group', { name: 'What if: value stream map of Bracket line' }))
     expect(within(whatIf.getByLabelText('Welding')).getByText('bottleneck')).toBeInTheDocument()
     expect(within(whatIf.getByLabelText('Painting')).queryByText('bottleneck')).not.toBeInTheDocument()
-    expect(within(whatIf.getByLabelText('Painting')).getByText('bottleneck before')).toBeInTheDocument()
+    expect(within(whatIf.getByLabelText('Painting')).getByText('was bottleneck')).toBeInTheDocument()
   })
 
   it('adds a machine to a process, and shows how many it has on the map', async () => {
@@ -95,8 +95,13 @@ describe('what if', () => {
 
     expect(outcome('Bottleneck')).toEqual(['Painting', 'Welding', 'moved'])
     const whatIf = within(screen.getByRole('group', { name: 'What if: value stream map of Bracket line' }))
-    expect(within(whatIf.getByLabelText('Painting')).getByText('×2')).toBeInTheDocument()
-    expect(within(whatIf.getByLabelText('Welding')).queryByText(/^×/)).not.toBeInTheDocument()
+    const painting = whatIf.getByLabelText('Painting')
+    expect(within(painting).getByText('×2')).toBeInTheDocument()
+    expect(within(painting).getByText('1 operator each')).toBeInTheDocument()
+    expect(painting.querySelectorAll('rect')).toHaveLength(2)
+    const welding = whatIf.getByLabelText('Welding')
+    expect(within(welding).getByText('1 operator')).toBeInTheDocument()
+    expect(welding.querySelectorAll('rect')).toHaveLength(1)
   })
 
   it('says that demand holds the line back when no process does', async () => {

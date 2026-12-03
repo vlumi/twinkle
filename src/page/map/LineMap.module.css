@@ -84,6 +84,10 @@
 
 .formerBottleneckTag {
   fill: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  font-size: 11px;
 }
 
 .nominal {

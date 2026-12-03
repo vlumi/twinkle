@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -22,6 +22,14 @@ describe('NumberField', () => {
 
     await userEvent.keyboard('{Enter}')
     expect(onChange).toHaveBeenCalledExactlyOnceWith(25)
+  })
+
+  it('reports what was typed once the typing has stopped for a moment', async () => {
+    const onChange = renderField()
+    await userEvent.clear(field())
+    await userEvent.type(field(), '25')
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledExactlyOnceWith(25), { timeout: 2000 })
   })
 
   it('reports what was typed once the field is left', async () => {
