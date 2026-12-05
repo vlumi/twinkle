@@ -8,7 +8,7 @@ It is an experiment for learning the domain by building it, not a product. The t
 
 ![The page: the map with nominal, simulated and measured numbers, the twin's validation, a what-if that moves the bottleneck, and saved scenarios ranked with their confidence](docs/screenshots/scenarios.png)
 
-[SCOPE.md](SCOPE.md) says what was planned and in which order, [ARCHITECTURE.md](ARCHITECTURE.md) how it is put together, [AGENTS.md](AGENTS.md) how to work on it.
+Live at [twinkle.misaki.fi](https://twinkle.misaki.fi). [SCOPE.md](SCOPE.md) says what was planned and in which order, [ARCHITECTURE.md](ARCHITECTURE.md) how it is put together, [AGENTS.md](AGENTS.md) how to work on it.
 
 ## Running it
 
