@@ -7,3 +7,6 @@ dist
 
 # Runs: generated floor events and simulation output, never committed (npm run floor, npm run sim)
 runs/
+
+# Where deploy.sh publishes to on this machine
+*.local

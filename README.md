@@ -48,4 +48,22 @@ calibrates on all runs but the last and tries the result against the last, which
 
 Every run and report carries the fingerprint of the model it belongs to. A run of another line, or of the same line with other numbers, is refused by name.
 
+## Deploy
+
+Static files behind nginx over HTTPS (Let's Encrypt / certbot): the page simulates in the browser, so there is nothing to run on the server. The web root is owned by the deploying user, so nothing needs root after the one-time setup:
+
+```sh
+sudo install -d -o "$USER" -g "$USER" /var/www/twinkle
+```
+
+[`deploy.sh`](deploy.sh) pulls, builds, copies the result to `releases/<sha>` under the web root, and points the `current` symlink at it; the last three releases are kept. The web root is asked on first run and saved to `.deploy.local`.
+
+```sh
+./deploy.sh                          # pull, build, publish
+./deploy.sh --no-pull                # build the working tree as-is
+WEBROOT=/some/other/path ./deploy.sh # override the web root
+```
+
+[`nginx.conf.example`](nginx.conf.example) is the server block it is served from.
+
 **The name.** A little twin. The line on the floor is the real one; twinkle is its small, blinking copy.

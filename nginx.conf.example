@@ -1,0 +1,38 @@
+# nginx server block for twinkle.misaki.fi.
+#
+# Start HTTP-only so certbot can complete the ACME challenge, then
+#   sudo certbot --nginx -d twinkle.misaki.fi
+# adds the 443 block and the HTTP->HTTPS redirect.
+#
+# Layout under the web root (WEBROOT in deploy.sh, default /var/www/twinkle), owned by
+# the deploying user:
+#   current -> releases/<sha>   flipped by deploy.sh
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name twinkle.misaki.fi;
+
+    root /var/www/twinkle/current;
+    index index.html;
+
+    gzip on;
+    gzip_min_length 1024;
+    gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
+
+    # One page and no routes: anything that is not a file is the page.
+    location / {
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache";
+    }
+
+    # Vite fingerprints everything under /assets/, so cache hard.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location ~ /\. {
+        deny all;
+    }
+}
